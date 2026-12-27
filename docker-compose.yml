@@ -1,0 +1,97 @@
+# ==============================================================================
+# NDS Creator Studio — Self-Hosted Production Docker Compose Architecture
+# Configuration is loaded exclusively from an external .env file.
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nds_creator_studio}
+      POSTGRES_USER: ${POSTGRES_USER:-nds_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nds_app} -d ${POSTGRES_DB:-nds_creator_studio}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nds_internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nds_internal
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nds_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nds_creator_studio}?schema=public
+      REDIS_URL: redis://redis:6379
+      MEDIA_STORAGE_PATH: /data/media
+    volumes:
+      - media_storage:/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/v1/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nds_internal
+
+  # Phase 5: Isolated Python + FFmpeg Media Processing Worker (Profile-gated until Phase 5)
+  worker-media:
+    profiles: ["media-worker"]
+    image: python:3.12-slim
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: "2.0"
+    mem_limit: 2g
+    environment:
+      REDIS_URL: redis://redis:6379
+      MEDIA_STORAGE_PATH: /data/media
+      FFMPEG_CONCURRENCY: ${FFMPEG_CONCURRENCY:-2}
+    volumes:
+      - media_storage:/data/media
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - nds_internal
+
+volumes:
+  pg_data:
+  redis_data:
+  media_storage:
+
+networks:
+  nds_internal:
+    driver: bridge

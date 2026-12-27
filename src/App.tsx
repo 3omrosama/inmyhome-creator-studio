@@ -1,0 +1,210 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AuthGate } from './components/AuthGate';
+import { Sidebar } from './components/Sidebar';
+import { TopBar } from './components/TopBar';
+import { apiRequest, setSessionToken } from './lib/api';
+import type {
+  AuthStatusResponse,
+  Locale,
+  ModuleId,
+  SessionUser,
+  ThemeMode,
+  WorkspaceSettings,
+} from './types/studio';
+import { AiProviderSettingsView } from './views/AiProviderSettingsView';
+import { ApplicationSettingsView } from './views/ApplicationSettingsView';
+import { DashboardView } from './views/DashboardView';
+import { PlannedModuleView } from './views/PlannedModuleView';
+
+const UI_THEME_PREF_KEY = 'nds_ui_theme';
+const UI_LOCALE_PREF_KEY = 'nds_ui_locale';
+
+function readInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem(UI_THEME_PREF_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // Ignore storage restriction
+  }
+  return 'dark';
+}
+
+function readInitialLocale(): Locale {
+  try {
+    const saved = window.localStorage.getItem(UI_LOCALE_PREF_KEY);
+    if (saved === 'ar' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage restriction
+  }
+  return 'en';
+}
+
+export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [locale, setLocale] = useState<Locale>(readInitialLocale);
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [workspaceName, setWorkspaceName] = useState('NDS Creator Studio');
+  const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [bootError, setBootError] = useState<string | null>(null);
+
+  // Sync HTML attributes for Tailwind v4 dark mode and full RTL/LTR direction
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      window.localStorage.setItem(UI_THEME_PREF_KEY, theme);
+    } catch {
+      // Ignore storage restriction
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.lang = locale;
+    root.dir = locale === 'ar' ? 'rtl' : 'ltr';
+    try {
+      window.localStorage.setItem(UI_LOCALE_PREF_KEY, locale);
+    } catch {
+      // Ignore storage restriction
+    }
+  }, [locale]);
+
+  const fetchAuthStatus = useCallback(async () => {
+    setBootError(null);
+    try {
+      const status = await apiRequest<AuthStatusResponse>('/api/v1/auth/status', {
+        skipAuth: true,
+      });
+      setAuthStatus(status);
+    } catch (err) {
+      setBootError(err instanceof Error ? err.message : 'Unable to reach NDS Creator Studio API.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAuthStatus();
+  }, [fetchAuthStatus]);
+
+  const handleAuthenticated = (token: string, authedUser: SessionUser) => {
+    setSessionToken(token);
+    setUser(authedUser);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await apiRequest('/api/v1/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local session regardless of network state
+    } finally {
+      setSessionToken(null);
+      setUser(null);
+      void fetchAuthStatus();
+    }
+  };
+
+  const handleSettingsSaved = (saved: WorkspaceSettings) => {
+    setWorkspaceName(saved.workspaceName);
+  };
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleLocale = () => setLocale((prev) => (prev === 'en' ? 'ar' : 'en'));
+
+  if (bootError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
+        <div className="max-w-md w-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+          <h1 className="text-lg font-semibold">NDS Creator Studio</h1>
+          <p className="text-sm text-red-600 dark:text-red-400">{bootError}</p>
+          <button
+            type="button"
+            onClick={() => void fetchAuthStatus()}
+            className="px-4 py-2 text-xs font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-lg cursor-pointer"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authStatus) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120] text-sm text-slate-500 dark:text-slate-400">
+        Initializing NDS Creator Studio...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthGate
+        authStatus={authStatus}
+        locale={locale}
+        theme={theme}
+        onToggleLocale={toggleLocale}
+        onToggleTheme={toggleTheme}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const renderActiveModule = () => {
+    switch (activeModule) {
+      case 'dashboard':
+        return <DashboardView locale={locale} onNavigate={setActiveModule} />;
+      case 'ai-provider-settings':
+        return <AiProviderSettingsView locale={locale} />;
+      case 'application-settings':
+        return (
+          <ApplicationSettingsView locale={locale} onSettingsSaved={handleSettingsSaved} />
+        );
+      default:
+        return (
+          <PlannedModuleView
+            moduleId={activeModule}
+            locale={locale}
+            onNavigate={setActiveModule}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
+      <Sidebar
+        activeModule={activeModule}
+        locale={locale}
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileNavOpen}
+        workspaceName={workspaceName}
+        onSelectModule={setActiveModule}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <TopBar
+          activeModule={activeModule}
+          locale={locale}
+          theme={theme}
+          user={user}
+          onOpenMobileNav={() => setMobileNavOpen(true)}
+          onToggleLocale={toggleLocale}
+          onToggleTheme={toggleTheme}
+          onSignOut={() => void handleSignOut()}
+        />
+
+        <main className="flex-1 overflow-y-auto p-5 lg:p-8">
+          <div className="max-w-[1360px] mx-auto">{renderActiveModule()}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

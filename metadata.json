@@ -1,0 +1,6 @@
+{
+  "name": "NDS Creator Studio",
+  "description": "Self-hosted YouTube Creator Management Platform with multi-provider AI, Arabic RTL / English LTR support, and approval-gated publishing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
