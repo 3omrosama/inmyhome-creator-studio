@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { DOMAIN_ORDER, MODULE_REGISTRY } from '../config/modules';
+import { getPathForModule } from '../config/routes';
 import { TRANSLATIONS } from '../i18n/translations';
 import type { Locale, ModuleId } from '../types/studio';
 
@@ -79,13 +80,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   const Icon = mod.icon;
                   const isActive = activeModule === mod.id;
                   const label = t.modules[mod.id].title;
+                  const href = getPathForModule(mod.id);
                   return (
                     <li key={mod.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectModule(mod.id);
-                          onCloseMobile();
+                      <a
+                        href={href}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                            e.preventDefault();
+                            onSelectModule(mod.id);
+                            onCloseMobile();
+                          }
                         }}
                         title={isCompact ? label : undefined}
                         className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-start text-sm transition-colors cursor-pointer ${
@@ -103,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             P{mod.phase}
                           </span>
                         )}
-                      </button>
+                      </a>
                     </li>
                   );
                 })}

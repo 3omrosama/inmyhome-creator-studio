@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import {
+  extractNestedIdFromPath,
+  getPathForModule,
+  resolveModuleFromPath,
+} from './config/routes';
+import { TRANSLATIONS } from './i18n/translations';
 import { apiRequest, setSessionToken } from './lib/api';
 import type {
   AuthStatusResponse,
@@ -11,12 +17,18 @@ import type {
   ThemeMode,
   WorkspaceSettings,
 } from './types/studio';
+import { AiHistoryView } from './views/AiHistoryView';
 import { AiProviderSettingsView } from './views/AiProviderSettingsView';
 import { ApplicationSettingsView } from './views/ApplicationSettingsView';
 import { ChannelAnalyticsView } from './views/ChannelAnalyticsView';
 import { CommentsView } from './views/CommentsView';
 import { DashboardView } from './views/DashboardView';
+import { DraftLibraryView } from './views/DraftLibraryView';
+import { HookLabView } from './views/HookLabView';
 import { PlannedModuleView } from './views/PlannedModuleView';
+import { ScriptWriterView } from './views/ScriptWriterView';
+import { SeoStudioView } from './views/SeoStudioView';
+import { TitleThumbnailLabView } from './views/TitleThumbnailLabView';
 import { YouTubeWorkspaceView } from './views/YouTubeWorkspaceView';
 
 const UI_THEME_PREF_KEY = 'nds_ui_theme';
@@ -42,14 +54,34 @@ function readInitialLocale(): Locale {
   return 'en';
 }
 
+function readInitialModule(): ModuleId {
+  try {
+    return resolveModuleFromPath(window.location.pathname);
+  } catch {
+    return 'dashboard';
+  }
+}
+
+function readInitialDraftId(): string | null {
+  try {
+    return (
+      extractNestedIdFromPath(window.location.pathname, '/content/drafts') ||
+      extractNestedIdFromPath(window.location.pathname, '/ai/script-writer')
+    );
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [locale, setLocale] = useState<Locale>(readInitialLocale);
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [workspaceName, setWorkspaceName] = useState('NDS Creator Studio');
-  const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [activeModule, setActiveModule] = useState<ModuleId>(readInitialModule);
   const [focusedChannelId, setFocusedChannelId] = useState<string | undefined>(undefined);
+  const [focusedDraftId, setFocusedDraftId] = useState<string | null>(readInitialDraftId);
   const [oauthFeedback, setOauthFeedback] = useState<{
     status: 'connected' | 'error';
     channels?: number;
@@ -75,11 +107,29 @@ export default function App() {
           channels: chRaw !== null && /^\d+$/.test(chRaw) ? Number(chRaw) : undefined,
           reason: params.get('reason') || undefined,
         });
-        window.history.replaceState({}, '', window.location.pathname);
+        const cleanTarget =
+          moduleParam === 'youtube-accounts'
+            ? getPathForModule('youtube-accounts')
+            : window.location.pathname;
+        window.history.replaceState({}, '', cleanTarget);
       }
     } catch {
       // Ignore URL parsing errors
     }
+  }, []);
+
+  // Synchronize SPA navigation with browser Back / Forward buttons
+  useEffect(() => {
+    const handlePopState = () => {
+      try {
+        setActiveModule(resolveModuleFromPath(window.location.pathname));
+        setFocusedDraftId(readInitialDraftId());
+      } catch {
+        // Ignore history navigation errors
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   // Sync HTML attributes for Tailwind v4 dark mode and full RTL/LTR direction
@@ -194,12 +244,36 @@ export default function App() {
     );
   }
 
-  const handleNavigate = (moduleId: ModuleId, channelId?: string) => {
-    if (channelId) {
-      setFocusedChannelId(channelId);
+  const handleNavigate = (
+    moduleId: ModuleId,
+    arg?: string | { channelId?: string; draftId?: string },
+  ) => {
+    let nextDraftId: string | null = null;
+    if (typeof arg === 'string') {
+      if (arg) setFocusedChannelId(arg);
+    } else if (arg) {
+      if (arg.channelId) setFocusedChannelId(arg.channelId);
+      if (arg.draftId) nextDraftId = arg.draftId;
     }
+
+    setFocusedDraftId(nextDraftId);
     setActiveModule(moduleId);
+
+    try {
+      const basePath = getPathForModule(moduleId);
+      const targetPath =
+        nextDraftId && (moduleId === 'draft-library' || moduleId === 'script-writer')
+          ? `${basePath}/${encodeURIComponent(nextDraftId)}`
+          : basePath;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    } catch {
+      // Ignore History API restriction
+    }
   };
+
+  const t = TRANSLATIONS[locale];
 
   const renderActiveModule = () => {
     switch (activeModule) {
@@ -214,6 +288,32 @@ export default function App() {
             onNavigate={handleNavigate}
           />
         );
+      case 'script-writer':
+        return (
+          <ScriptWriterView
+            t={t}
+            locale={locale}
+            initialDraftId={focusedDraftId}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'hook-generator':
+        return <HookLabView t={t} locale={locale} onNavigate={handleNavigate} />;
+      case 'title-thumbnail':
+        return <TitleThumbnailLabView t={t} locale={locale} onNavigate={handleNavigate} />;
+      case 'seo-assistant':
+        return <SeoStudioView t={t} locale={locale} onNavigate={handleNavigate} />;
+      case 'draft-library':
+        return (
+          <DraftLibraryView
+            t={t}
+            locale={locale}
+            initialDraftId={focusedDraftId}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'ai-history':
+        return <AiHistoryView t={t} locale={locale} onNavigate={handleNavigate} />;
       case 'channel-analytics':
         return (
           <ChannelAnalyticsView
@@ -255,7 +355,7 @@ export default function App() {
         collapsed={sidebarCollapsed}
         mobileOpen={mobileNavOpen}
         workspaceName={workspaceName}
-        onSelectModule={setActiveModule}
+        onSelectModule={(id) => handleNavigate(id)}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setMobileNavOpen(false)}
       />

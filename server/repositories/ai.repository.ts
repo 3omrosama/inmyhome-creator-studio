@@ -177,7 +177,9 @@ export class AiRepository {
 
   async appendUsageLog(
     workspaceId: string,
-    entry: Omit<AiUsageRecord, 'id' | 'createdAt'>,
+    entry: Omit<AiUsageRecord, 'id' | 'createdAt' | 'estimatedCostUsd'> & {
+      estimatedCostUsd?: number | null;
+    },
   ): Promise<AiUsageRecord> {
     const row = await this.db.aiUsageLog.create({
       data: {
@@ -188,6 +190,7 @@ export class AiRepository {
         inputTokens: entry.inputTokens,
         outputTokens: entry.outputTokens,
         totalTokens: entry.totalTokens,
+        estimatedCostUsd: entry.estimatedCostUsd ?? null,
         latencyMs: entry.latencyMs,
         status: entry.status,
         errorMessage: entry.errorMessage ? entry.errorMessage.slice(0, 500) : null,
@@ -202,6 +205,7 @@ export class AiRepository {
       inputTokens: row.inputTokens,
       outputTokens: row.outputTokens,
       totalTokens: row.totalTokens,
+      estimatedCostUsd: row.estimatedCostUsd ?? null,
       latencyMs: row.latencyMs,
       status: row.status === 'success' ? 'success' : 'error',
       errorMessage: row.errorMessage ?? undefined,
@@ -209,11 +213,36 @@ export class AiRepository {
     };
   }
 
-  async listUsageLogs(workspaceId: string, limit = 50): Promise<AiUsageRecord[]> {
+  async listUsageLogs(
+    workspaceId: string,
+    limit = 50,
+    filters?: {
+      providerId?: AiProviderId;
+      taskType?: string;
+      status?: 'success' | 'error';
+      startDate?: Date;
+      endDate?: Date;
+    },
+  ): Promise<AiUsageRecord[]> {
     const rows = await this.db.aiUsageLog.findMany({
-      where: { workspaceId },
+      where: {
+        workspaceId,
+        ...(filters?.providerId
+          ? { providerType: PROVIDER_ID_TO_PRISMA[filters.providerId] }
+          : {}),
+        ...(filters?.taskType ? { taskType: filters.taskType } : {}),
+        ...(filters?.status ? { status: filters.status } : {}),
+        ...(filters?.startDate || filters?.endDate
+          ? {
+              createdAt: {
+                ...(filters.startDate ? { gte: filters.startDate } : {}),
+                ...(filters.endDate ? { lte: filters.endDate } : {}),
+              },
+            }
+          : {}),
+      },
       orderBy: { createdAt: 'desc' },
-      take: limit,
+      take: Math.min(200, Math.max(1, limit)),
     });
     return rows.map((row) => ({
       id: row.id,
@@ -223,11 +252,102 @@ export class AiRepository {
       inputTokens: row.inputTokens,
       outputTokens: row.outputTokens,
       totalTokens: row.totalTokens,
+      estimatedCostUsd: row.estimatedCostUsd ?? null,
       latencyMs: row.latencyMs,
       status: row.status === 'success' ? 'success' : 'error',
       errorMessage: row.errorMessage ?? undefined,
       createdAt: row.createdAt.toISOString(),
     }));
+  }
+
+  async getUsageSummary(
+    workspaceId: string,
+    filters?: {
+      providerId?: AiProviderId;
+      startDate?: Date;
+      endDate?: Date;
+    },
+  ): Promise<import('../types.ts').AiUsageSummaryDto> {
+    const rows = await this.listUsageLogs(workspaceId, 200, filters);
+    let successCalls = 0;
+    let failedCalls = 0;
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    let totalTokens = 0;
+    let totalCost = 0;
+    let hasCost = false;
+
+    const providerMap = new Map<
+      AiProviderId,
+      { calls: number; totalTokens: number; cost: number; hasCost: boolean }
+    >();
+    const taskMap = new Map<
+      string,
+      { calls: number; totalTokens: number; cost: number; hasCost: boolean }
+    >();
+
+    for (const r of rows) {
+      if (r.status === 'success') successCalls += 1;
+      else failedCalls += 1;
+      totalInputTokens += r.inputTokens;
+      totalOutputTokens += r.outputTokens;
+      totalTokens += r.totalTokens;
+      if (typeof r.estimatedCostUsd === 'number') {
+        totalCost += r.estimatedCostUsd;
+        hasCost = true;
+      }
+
+      const pEntry = providerMap.get(r.providerId) ?? {
+        calls: 0,
+        totalTokens: 0,
+        cost: 0,
+        hasCost: false,
+      };
+      pEntry.calls += 1;
+      pEntry.totalTokens += r.totalTokens;
+      if (typeof r.estimatedCostUsd === 'number') {
+        pEntry.cost += r.estimatedCostUsd;
+        pEntry.hasCost = true;
+      }
+      providerMap.set(r.providerId, pEntry);
+
+      const tEntry = taskMap.get(r.taskType) ?? {
+        calls: 0,
+        totalTokens: 0,
+        cost: 0,
+        hasCost: false,
+      };
+      tEntry.calls += 1;
+      tEntry.totalTokens += r.totalTokens;
+      if (typeof r.estimatedCostUsd === 'number') {
+        tEntry.cost += r.estimatedCostUsd;
+        tEntry.hasCost = true;
+      }
+      taskMap.set(r.taskType, tEntry);
+    }
+
+    return {
+      totalCalls: rows.length,
+      successCalls,
+      failedCalls,
+      totalInputTokens,
+      totalOutputTokens,
+      totalTokens,
+      totalEstimatedCostUsd: hasCost ? Number(totalCost.toFixed(6)) : null,
+      byProvider: Array.from(providerMap.entries()).map(([providerId, v]) => ({
+        providerId,
+        calls: v.calls,
+        totalTokens: v.totalTokens,
+        estimatedCostUsd: v.hasCost ? Number(v.cost.toFixed(6)) : null,
+      })),
+      byTask: Array.from(taskMap.entries()).map(([taskType, v]) => ({
+        taskType,
+        calls: v.calls,
+        totalTokens: v.totalTokens,
+        estimatedCostUsd: v.hasCost ? Number(v.cost.toFixed(6)) : null,
+      })),
+      recentLogs: rows.slice(0, 50),
+    };
   }
 
   async countUsageLogs(workspaceId: string): Promise<number> {

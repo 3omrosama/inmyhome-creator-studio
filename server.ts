@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startAiBatchWorker, stopAiBatchWorker } from './server/ai/worker.ts';
 import { createApiApp } from './server/app.ts';
 import { getRuntimeConfig, validateProductionEnvironment } from './server/config/env.ts';
 import { disconnectDatabase, waitForDatabaseReady } from './server/db/prisma.ts';
@@ -56,6 +57,10 @@ async function startServer() {
         );
       }
     }
+    const aiWorker = startAiBatchWorker();
+    if (aiWorker) {
+      console.log('[AiBatchWorker] BullMQ worker started (queue=ai-batch, concurrency=2).');
+    }
   } else if (redisHealth.configured) {
     console.warn(`[Redis] Configured but unreachable during startup: ${redisHealth.error}`);
   }
@@ -91,7 +96,7 @@ async function startServer() {
     shuttingDown = true;
     console.log(`[Shutdown] Received ${signal}. Closing server connections cleanly...`);
     server.close(async () => {
-      await stopYouTubeSyncWorker();
+      await Promise.allSettled([stopYouTubeSyncWorker(), stopAiBatchWorker()]);
       await Promise.allSettled([disconnectRedis(), disconnectDatabase()]);
       console.log('[Shutdown] Workers, PostgreSQL, and Redis connections closed. Exiting.');
       process.exit(0);

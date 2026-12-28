@@ -5,6 +5,7 @@ export interface AiModelDescriptor {
   label: string;
   tier: 'fast' | 'reasoning' | 'balanced';
   note?: string;
+  supportsVision?: boolean;
 }
 
 export interface AiProviderCapabilities {
@@ -14,12 +15,21 @@ export interface AiProviderCapabilities {
   audioInput: boolean;
 }
 
+export interface AiImageInput {
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp';
+  dataBase64: string;
+}
+
 export interface AiGenerationRequest {
   taskType: AiTaskType;
   model?: string;
   systemInstruction: string;
   prompt: string;
   locale: Locale;
+  responseFormat?: 'text' | 'json';
+  jsonSchema?: Record<string, unknown>;
+  image?: AiImageInput;
+  timeoutMs?: number;
 }
 
 export interface AiGenerationResponse {
@@ -51,6 +61,7 @@ export interface AiProviderAdapter {
   readonly supportedModels: AiModelDescriptor[];
   readonly capabilities: AiProviderCapabilities;
   isConfigured(): boolean;
+  supportsVisionForModel?(model: string): boolean;
   healthCheck(model: string): Promise<AiHealthResult>;
   generate(req: AiGenerationRequest, model: string): Promise<AiGenerationResponse>;
 }

@@ -20,6 +20,8 @@ export type ModuleId =
   | 'hook-generator'
   | 'title-thumbnail'
   | 'seo-assistant'
+  | 'ai-history'
+  | 'draft-library'
   | 'channel-analytics'
   | 'audience-retention'
   | 'competitor-intelligence'
@@ -98,6 +100,7 @@ export interface AiUsageRecord {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  estimatedCostUsd?: number | null;
   latencyMs: number;
   status: 'success' | 'error';
   errorMessage?: string;
@@ -415,4 +418,239 @@ export interface YouTubeQuotaReport {
     createdAt: string;
   }>;
 }
+
+// ============================================================================
+// Phase 3: AI Content Engine & Content Draft Library Types
+// ============================================================================
+
+export type ContentDraftType =
+  | 'SCRIPT'
+  | 'HOOK'
+  | 'TITLE_ANALYSIS'
+  | 'THUMBNAIL_ANALYSIS'
+  | 'SEO_PACKAGE';
+
+export type ContentDraftStatus = 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'ARCHIVED';
+export type AiGenerationRunStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+export interface ScriptSection {
+  id: string;
+  heading: string;
+  body: string;
+  talkingPoints: string[];
+  transition: string;
+}
+
+export interface GeneratedScript {
+  suggestedTitle: string;
+  mainHook: string;
+  introduction: string;
+  mainSections: ScriptSection[];
+  supportingTalkingPoints: string[];
+  transitions: string[];
+  callToAction: string;
+  closing: string;
+  format: string;
+  tone: string;
+  language: Locale;
+  expectedDuration: string;
+}
+
+export interface HookCriterionScore {
+  criterion:
+    | 'clarity'
+    | 'curiosity'
+    | 'relevance'
+    | 'specificity'
+    | 'emotional_engagement'
+    | 'audience_alignment'
+    | 'opening_strength'
+    | 'promise_alignment';
+  score: number;
+  note: string;
+}
+
+export interface HookEvaluation {
+  hookText: string;
+  overallScore: number;
+  criteria: HookCriterionScore[];
+  strengths: string[];
+  weaknesses: string[];
+  explanation: string;
+  improvementSuggestions: string[];
+  alternativeHooks: string[];
+  disclaimer: string;
+}
+
+export interface HookImprovement {
+  originalHook: string;
+  improvedHook: string;
+  rationale: string;
+  alternativeHooks: string[];
+  disclaimer: string;
+}
+
+export interface TitleCriterionScore {
+  criterion:
+    | 'clarity'
+    | 'relevance'
+    | 'curiosity'
+    | 'specificity'
+    | 'readability'
+    | 'audience_alignment'
+    | 'promise_accuracy'
+    | 'clickbait_risk';
+  score: number;
+  note: string;
+}
+
+export interface TitleCandidateAnalysis {
+  title: string;
+  overallScore: number;
+  criteria: TitleCriterionScore[];
+  explanation: string;
+  strengths: string[];
+  weaknesses: string[];
+  suggestedImprovements: string[];
+}
+
+export interface TitleAnalysisResult {
+  candidates: TitleCandidateAnalysis[];
+  recommendedTitle: string;
+  alternativeTitles: string[];
+  disclaimer: string;
+}
+
+export interface ThumbnailCriterion {
+  criterion:
+    | 'visual_clarity'
+    | 'subject_visibility'
+    | 'contrast'
+    | 'composition'
+    | 'text_readability'
+    | 'visual_hierarchy'
+    | 'title_relevance'
+    | 'topic_consistency';
+  score: number;
+  observation: string;
+}
+
+export interface ThumbnailAnalysisResult {
+  overallScore: number;
+  criteria: ThumbnailCriterion[];
+  explanation: string;
+  strengths: string[];
+  weaknesses: string[];
+  actionableSuggestions: string[];
+  titleThumbnailAlignment?: string;
+  disclaimer: string;
+}
+
+export interface SeoPackage {
+  recommendedTitle: string;
+  alternativeTitles: string[];
+  description: string;
+  primaryKeywords: string[];
+  secondaryKeywords: string[];
+  suggestedTags: string[];
+  hashtags: string[];
+  descriptionStructure: string[];
+  audienceSearchIntents: string[];
+  disclaimer: string;
+}
+
+export interface ContentDraftItem {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string;
+  type: ContentDraftType;
+  title: string;
+  language: Locale;
+  status: ContentDraftStatus;
+  content: Record<string, unknown>;
+  channelId: string | null;
+  videoId: string | null;
+  currentVersionNumber: number;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContentDraftVersionItem {
+  id: string;
+  draftId: string;
+  versionNumber: number;
+  title: string;
+  content: Record<string, unknown>;
+  changeSummary: string | null;
+  createdByUserId: string;
+  generationRunId: string | null;
+  createdAt: string;
+}
+
+export interface AiGenerationRunItem {
+  id: string;
+  workspaceId: string;
+  createdByUserId: string | null;
+  draftId: string | null;
+  draftTitle: string | null;
+  usageLogId: string | null;
+  taskType: AiTaskType;
+  generationType: string;
+  providerId: AiProviderId;
+  model: string;
+  language: Locale;
+  status: AiGenerationRunStatus;
+  durationMs: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCostUsd: number | null;
+  safeSummary: string | null;
+  errorCategory: string | null;
+  errorMessageSafe: string | null;
+  queueJobId: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface AiUsageSummary {
+  totalCalls: number;
+  successCalls: number;
+  failedCalls: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalTokens: number;
+  totalEstimatedCostUsd: number | null;
+  byProvider: Array<{
+    providerId: AiProviderId;
+    calls: number;
+    totalTokens: number;
+    estimatedCostUsd: number | null;
+  }>;
+  byTask: Array<{
+    taskType: string;
+    calls: number;
+    totalTokens: number;
+    estimatedCostUsd: number | null;
+  }>;
+  recentLogs: AiUsageRecord[];
+}
+
+export interface AiExecutionEnvelope<T> {
+  result: T;
+  run: AiGenerationRunItem;
+  providerId: AiProviderId;
+  model: string;
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number | null;
+    latencyMs: number;
+  };
+  draft?: ContentDraftItem;
+  version?: ContentDraftVersionItem;
+}
+
 

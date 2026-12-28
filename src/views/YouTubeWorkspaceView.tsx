@@ -17,6 +17,7 @@ import {
   X,
   Youtube,
 } from 'lucide-react';
+import { BidiCounter } from '../components/BidiCounter';
 import { TRANSLATIONS } from '../i18n/translations';
 import { apiRequest, ApiError } from '../lib/api';
 import type {
@@ -377,10 +378,26 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
           <div className="text-xs leading-relaxed text-amber-900 dark:text-amber-200 space-y-1">
             <div className="font-semibold">{yt.oauthNotConfiguredTitle}</div>
             <p>{yt.oauthNotConfiguredBody}</p>
-            <div className="font-mono pt-1 flex flex-wrap gap-4">
-              <span>YOUTUBE_CLIENT_ID: {config.clientIdPresent ? t.common.configured : t.common.notConfigured}</span>
-              <span>YOUTUBE_CLIENT_SECRET: {config.clientSecretPresent ? t.common.configured : t.common.notConfigured}</span>
-              <span>YOUTUBE_REDIRECT_URI: {config.redirectUriPresent ? t.common.configured : t.common.notConfigured}</span>
+            <div className="pt-2 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {(
+                [
+                  { key: 'YOUTUBE_CLIENT_ID', present: config.clientIdPresent },
+                  { key: 'YOUTUBE_CLIENT_SECRET', present: config.clientSecretPresent },
+                  { key: 'YOUTUBE_REDIRECT_URI', present: config.redirectUriPresent },
+                ] as const
+              ).map((item) => (
+                <div
+                  key={item.key}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-amber-100/70 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-900/60"
+                >
+                  <span dir="ltr" className="font-mono break-all">
+                    {item.key}
+                  </span>
+                  <span className="font-medium shrink-0">
+                    {item.present ? t.common.configured : t.common.notConfigured}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -706,9 +723,9 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
               className="px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-slate-100"
             >
               <option value="all">{yt.allAvailability}</option>
-              <option value="AVAILABLE">AVAILABLE</option>
-              <option value="UNAVAILABLE">UNAVAILABLE</option>
-              <option value="DELETED">DELETED</option>
+              <option value="AVAILABLE">{yt.availabilityStatuses.AVAILABLE ?? 'Available'}</option>
+              <option value="UNAVAILABLE">{yt.availabilityStatuses.UNAVAILABLE ?? 'Unavailable'}</option>
+              <option value="DELETED">{yt.availabilityStatuses.DELETED ?? 'Deleted'}</option>
             </select>
 
             <select
@@ -729,7 +746,7 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
               </div>
             ) : videos.length === 0 ? (
               <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                {yt.noVideosYet}
+                {channels.length === 0 ? yt.noChannelsForVideos : yt.noVideosYet}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -790,13 +807,13 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                         </td>
                         <td className="py-3 px-4 text-end whitespace-nowrap">
                           <span
-                            className={`font-mono text-[11px] font-medium ${
+                            className={`text-[11px] font-medium ${
                               v.availabilityStatus === 'AVAILABLE'
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : 'text-amber-600 dark:text-amber-400'
                             }`}
                           >
-                            {v.availabilityStatus}
+                            {yt.availabilityStatuses[v.availabilityStatus] ?? v.availabilityStatus}
                           </span>
                         </td>
                       </tr>
@@ -834,7 +851,7 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                 >
                   {channels.map((ch) => (
                     <option key={ch.id} value={ch.id}>
-                      {ch.title} ({ch.connectionStatus})
+                      {ch.title} ({yt.connectionStatuses[ch.connectionStatus] ?? ch.connectionStatus})
                     </option>
                   ))}
                 </select>
@@ -849,10 +866,10 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                   onChange={(e) => setSyncType(e.target.value as YouTubeSyncType)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-slate-100"
                 >
-                  <option value="CHANNEL_SYNC">CHANNEL_SYNC</option>
-                  <option value="VIDEO_SYNC">VIDEO_SYNC</option>
-                  <option value="ANALYTICS_SYNC">ANALYTICS_SYNC</option>
-                  <option value="COMMENTS_SYNC">COMMENTS_SYNC</option>
+                  <option value="CHANNEL_SYNC">{yt.syncTypes.CHANNEL_SYNC ?? 'Channel Metadata'}</option>
+                  <option value="VIDEO_SYNC">{yt.syncTypes.VIDEO_SYNC ?? 'Videos Library'}</option>
+                  <option value="ANALYTICS_SYNC">{yt.syncTypes.ANALYTICS_SYNC ?? 'Channel Analytics'}</option>
+                  <option value="COMMENTS_SYNC">{yt.syncTypes.COMMENTS_SYNC ?? 'Comments'}</option>
                 </select>
               </div>
 
@@ -865,9 +882,9 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                   onChange={(e) => setSyncMode(e.target.value as YouTubeSyncMode)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-slate-100"
                 >
-                  <option value="INCREMENTAL">INCREMENTAL</option>
-                  <option value="INITIAL">INITIAL</option>
-                  <option value="MANUAL">MANUAL</option>
+                  <option value="INCREMENTAL">{yt.syncModes.INCREMENTAL ?? 'Incremental'}</option>
+                  <option value="INITIAL">{yt.syncModes.INITIAL ?? 'Full Initial'}</option>
+                  <option value="MANUAL">{yt.syncModes.MANUAL ?? 'Manual'}</option>
                 </select>
               </div>
 
@@ -913,19 +930,19 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {syncJobs.map((job) => (
                       <tr key={job.id}>
-                        <td className="py-3 px-4 font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                          {job.syncType}
+                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          {yt.syncTypes[job.syncType] ?? job.syncType}
                         </td>
                         <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
                           {job.channelTitle || job.channelId || '—'}
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400">
-                          {job.mode}
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                          {yt.syncModes[job.mode] ?? job.mode}
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2">
                             <span
-                              className={`font-mono font-medium ${
+                              className={`font-medium ${
                                 job.status === 'COMPLETED'
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : job.status === 'FAILED'
@@ -935,7 +952,7 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                                       : 'text-[#2563EB] dark:text-[#60A5FA]'
                               }`}
                             >
-                              {job.status}
+                              {yt.syncStatuses[job.status] ?? job.status}
                             </span>
                             {(job.status === 'FAILED' || job.status === 'DEFERRED_QUOTA') && (
                               <button
@@ -990,28 +1007,55 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{yt.quotaUsedToday}</div>
-                  <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                    {fmtNum(quota.usedUnits)} / {fmtNum(quota.dailyLimit)}
-                  </div>
-                  <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className={`h-full ${quota.hardStopReached ? 'bg-amber-500' : 'bg-[#2563EB]'}`}
-                      style={{
-                        width: `${Math.min(100, Math.round((quota.usedUnits / Math.max(quota.dailyLimit, 1)) * 100))}%`,
-                      }}
-                    />
-                  </div>
-                </div>
+                {(() => {
+                  const consumedPct = Math.min(
+                    100,
+                    Math.round((quota.usedUnits / Math.max(quota.dailyLimit, 1)) * 100),
+                  );
+                  return (
+                    <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{yt.quotaUsedToday}</div>
+                      <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                        <BidiCounter
+                          current={fmtNum(quota.usedUnits)}
+                          total={fmtNum(quota.dailyLimit)}
+                          separator=" / "
+                        />
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        <bdi dir="ltr" className="font-mono tabular-nums">
+                          {consumedPct}%
+                        </bdi>{' '}
+                        {yt.quotaConsumedPctLabel}
+                      </div>
+                      <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full ${quota.hardStopReached ? 'bg-amber-500' : 'bg-[#2563EB]'}`}
+                          style={{
+                            width: `${consumedPct}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5">
                   <div className="text-xs text-slate-500 dark:text-slate-400">{yt.quotaHardStopCap}</div>
                   <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
                     {fmtNum(quota.effectiveCap)}
                   </div>
-                  <div className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400">
-                    {quota.hardStopPct}% · {yt.quotaRemaining}: {fmtNum(quota.remainingBeforeHardStop)}
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <bdi dir="ltr" className="font-mono tabular-nums">
+                      {quota.hardStopPct}%
+                    </bdi>{' '}
+                    {yt.quotaCapOfPoolLabel}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    <span className="font-mono tabular-nums font-medium">
+                      {fmtNum(quota.remainingBeforeHardStop)}
+                    </span>{' '}
+                    {yt.quotaUnitsLeftBeforeStop}
                   </div>
                 </div>
 
@@ -1106,7 +1150,8 @@ export const YouTubeWorkspaceView: React.FC<YouTubeWorkspaceViewProps> = ({
                 </h2>
                 <div className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
                   {activeVideo.youtubeVideoId} · {activeVideo.privacyStatus || '—'} ·{' '}
-                  {activeVideo.availabilityStatus}
+                  {yt.availabilityStatuses[activeVideo.availabilityStatus] ??
+                    activeVideo.availabilityStatus}
                 </div>
               </div>
               <button

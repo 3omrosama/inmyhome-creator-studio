@@ -152,6 +152,28 @@ enum PublishExecutionStatus {
   FAILED
 }
 
+enum ContentDraftType {
+  SCRIPT
+  HOOK
+  TITLE_ANALYSIS
+  THUMBNAIL_ANALYSIS
+  SEO_PACKAGE
+}
+
+enum ContentDraftStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  ARCHIVED
+}
+
+enum AiGenerationRunStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id              String            @id @default(uuid())
   email           String            @unique
@@ -162,10 +184,13 @@ model User {
   createdAt       DateTime          @default(now())
   lastLoginAt     DateTime?
 
-  memberships     WorkspaceMember[]
-  sessions        AuthSession[]
-  approvals       ApprovalRecord[]
-  auditLogs       AuditLog[]
+  memberships          WorkspaceMember[]
+  sessions             AuthSession[]
+  approvals            ApprovalRecord[]
+  auditLogs            AuditLog[]
+  contentDrafts        ContentDraft[]
+  contentDraftVersions ContentDraftVersion[]
+  aiGenerationRuns     AiGenerationRun[]
 }
 
 model Workspace {
@@ -194,6 +219,9 @@ model Workspace {
   aiProviders                    AiProviderConfig[]
   aiTaskRoutes                   AiTaskRoute[]
   aiUsageLogs                    AiUsageLog[]
+  aiGenerationRuns               AiGenerationRun[]
+  contentDrafts                  ContentDraft[]
+  contentDraftVersions           ContentDraftVersion[]
   contentProjects                ContentProject[]
   mediaAssets                    MediaAsset[]
   publishRequests                PublishRequest[]
@@ -272,20 +300,22 @@ model AiTaskRoute {
 }
 
 model AiUsageLog {
-  id           String         @id @default(uuid())
-  workspaceId  String
-  providerType AiProviderType
-  model        String
-  taskType     String
-  inputTokens  Int            @default(0)
-  outputTokens Int            @default(0)
-  totalTokens  Int            @default(0)
-  latencyMs    Int            @default(0)
-  status       String
-  errorMessage String?
-  createdAt    DateTime       @default(now())
+  id               String            @id @default(uuid())
+  workspaceId      String
+  providerType     AiProviderType
+  model            String
+  taskType         String
+  inputTokens      Int               @default(0)
+  outputTokens     Int               @default(0)
+  totalTokens      Int               @default(0)
+  estimatedCostUsd Float?
+  latencyMs        Int               @default(0)
+  status           String
+  errorMessage     String?
+  createdAt        DateTime          @default(now())
 
-  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  generationRuns   AiGenerationRun[]
 
   @@index([workspaceId, createdAt(sort: Desc)])
 }
@@ -387,6 +417,7 @@ model YouTubeChannel {
   videoAnalyticsDaily   YouTubeVideoAnalyticsDaily[]
   comments              YouTubeComment[]
   syncJobs              YouTubeSyncJob[]
+  contentDrafts         ContentDraft[]
   projects              ContentProject[]
   publishRequests       PublishRequest[]
 
@@ -421,6 +452,7 @@ model YouTubeVideo {
   channel            YouTubeChannel               @relation(fields: [channelId], references: [id], onDelete: Cascade)
   analyticsDaily     YouTubeVideoAnalyticsDaily[]
   comments           YouTubeComment[]
+  contentDrafts      ContentDraft[]
 
   @@unique([workspaceId, youtubeVideoId])
   @@index([workspaceId, channelId, publishedAt(sort: Desc)])
@@ -672,3 +704,91 @@ model PublishExecution {
 
   publishRequest        PublishRequest         @relation(fields: [publishRequestId], references: [id], onDelete: Cascade)
 }
+
+// ==============================================================================
+// Phase 3: AI Content Engine & Content Draft Library Models
+// ==============================================================================
+
+model ContentDraft {
+  id                   String                @id @default(uuid())
+  workspaceId          String
+  createdByUserId      String
+  type                 ContentDraftType
+  title                String
+  language             LocaleCode            @default(en)
+  status               ContentDraftStatus    @default(DRAFT)
+  contentJson          Json
+  channelId            String?
+  videoId              String?
+  currentVersionNumber Int                   @default(1)
+  archivedAt           DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  workspace            Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy            User                  @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  channel              YouTubeChannel?       @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  video                YouTubeVideo?         @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  versions             ContentDraftVersion[]
+  generationRuns       AiGenerationRun[]
+
+  @@index([workspaceId, updatedAt(sort: Desc)])
+  @@index([workspaceId, type, status])
+  @@index([workspaceId, language])
+}
+
+model ContentDraftVersion {
+  id              String       @id @default(uuid())
+  workspaceId     String
+  draftId         String
+  versionNumber   Int
+  title           String
+  contentJson     Json
+  changeSummary   String?
+  createdByUserId String
+  generationRunId String?
+  createdAt       DateTime     @default(now())
+
+  workspace       Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  draft           ContentDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  createdBy       User         @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([draftId, versionNumber])
+  @@index([workspaceId, draftId, versionNumber(sort: Desc)])
+}
+
+model AiGenerationRun {
+  id               String                @id @default(uuid())
+  workspaceId      String
+  createdByUserId  String?
+  draftId          String?
+  usageLogId       String?
+  taskType         AiTaskTypeEnum
+  generationType   String
+  providerType     AiProviderType
+  model            String
+  language         LocaleCode            @default(en)
+  status           AiGenerationRunStatus @default(COMPLETED)
+  durationMs       Int                   @default(0)
+  inputTokens      Int?
+  outputTokens     Int?
+  totalTokens      Int?
+  estimatedCostUsd Float?
+  safeSummary      String?
+  errorCategory    String?
+  errorMessageSafe String?
+  queueJobId       String?
+  createdAt        DateTime              @default(now())
+  completedAt      DateTime?
+
+  workspace        Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User?                 @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  draft            ContentDraft?         @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  usageLog         AiUsageLog?           @relation(fields: [usageLogId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([workspaceId, generationType, status])
+  @@index([workspaceId, providerType])
+  @@index([draftId])
+}
+

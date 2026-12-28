@@ -190,6 +190,7 @@ export interface TranslationDictionary {
     sortViews: string;
     sortLikes: string;
     noVideosYet: string;
+    noChannelsForVideos: string;
     duration: string;
     publishedAt: string;
     videoDetailTitle: string;
@@ -218,12 +219,20 @@ export interface TranslationDictionary {
     quotaHardStopCap: string;
     quotaUsedToday: string;
     quotaRemaining: string;
+    quotaConsumedPctLabel: string;
+    quotaCapOfPoolLabel: string;
+    quotaUnitsLeftBeforeStop: string;
     quotaHardStopAlert: string;
     quotaByOperation: string;
     quotaRecentFailures: string;
     noQuotaUsageToday: string;
     readOnlyBadge: string;
     openYouTubeHub: string;
+    syncTypes: Record<string, string>;
+    syncModes: Record<string, string>;
+    syncStatuses: Record<string, string>;
+    availabilityStatuses: Record<string, string>;
+    connectionStatuses: Record<string, string>;
   };
   analytics: {
     heading: string;
@@ -276,6 +285,183 @@ export interface TranslationDictionary {
     hideReplies: string;
     likes: string;
     openOnYouTube: string;
+  };
+  aiContent: {
+    providerNotConfiguredTitle: string;
+    providerNotConfiguredBody: string;
+    openAiSettings: string;
+    optionalContextLabel: string;
+    noChannelContext: string;
+    outputLanguage: string;
+    arabicLabel: string;
+    englishLabel: string;
+    copy: string;
+    copied: string;
+    exportTxt: string;
+    exportMd: string;
+    saveDraft: string;
+    saveNewVersion: string;
+    savedDraftNotice: string;
+    savedVersionNotice: string;
+    aiEstimateBadge: string;
+    aiRecommendationBadge: string;
+    internalApprovalNote: string;
+    scriptWriter: {
+      heading: string;
+      subheading: string;
+      topicLabel: string;
+      topicPlaceholder: string;
+      audienceLabel: string;
+      audiencePlaceholder: string;
+      formatLabel: string;
+      toneLabel: string;
+      durationLabel: string;
+      keyPointsLabel: string;
+      keyPointsPlaceholder: string;
+      ctaLabel: string;
+      ctaPlaceholder: string;
+      generateBtn: string;
+      generating: string;
+      regenerateBtn: string;
+      improveSection: string;
+      expandSection: string;
+      shortenSection: string;
+      changeTone: string;
+      switchLanguage: string;
+      workingTitle: string;
+      hookSection: string;
+      introSection: string;
+      mainSections: string;
+      talkingPoints: string;
+      transitions: string;
+      ctaSection: string;
+      closingSection: string;
+      emptyState: string;
+    };
+    hookLab: {
+      heading: string;
+      subheading: string;
+      hookInputLabel: string;
+      hookInputPlaceholder: string;
+      topicLabel: string;
+      topicPlaceholder: string;
+      audienceLabel: string;
+      styleLabel: string;
+      evaluateBtn: string;
+      evaluating: string;
+      improveBtn: string;
+      improving: string;
+      overallScore: string;
+      criteriaTitle: string;
+      strengths: string;
+      weaknesses: string;
+      explanation: string;
+      suggestions: string;
+      alternatives: string;
+      compareTitle: string;
+      originalLabel: string;
+      improvedLabel: string;
+      useHook: string;
+      emptyState: string;
+    };
+    titleThumbLab: {
+      heading: string;
+      subheading: string;
+      tabTitles: string;
+      tabThumbnail: string;
+      tabCompare: string;
+      candidatesLabel: string;
+      addCandidate: string;
+      analyzeTitlesBtn: string;
+      analyzing: string;
+      recommendedTitle: string;
+      alternativeTitles: string;
+      uploadLabel: string;
+      uploadHint: string;
+      associatedTitleLabel: string;
+      analyzeThumbBtn: string;
+      visionUnsupportedTitle: string;
+      actionableSuggestions: string;
+      alignmentNotes: string;
+      compareEmpty: string;
+      saveTitleDraft: string;
+      saveThumbDraft: string;
+    };
+    seoStudio: {
+      heading: string;
+      subheading: string;
+      workingTitleLabel: string;
+      summaryLabel: string;
+      summaryPlaceholder: string;
+      generateBtn: string;
+      improveDescBtn: string;
+      altTitlesBtn: string;
+      generating: string;
+      recommendedTitle: string;
+      altTitles: string;
+      description: string;
+      primaryKeywords: string;
+      secondaryKeywords: string;
+      tagsLabel: string;
+      tagBudgetLabel: string;
+      hashtagsLabel: string;
+      structureLabel: string;
+      searchIntentsLabel: string;
+      emptyState: string;
+    };
+    draftLibrary: {
+      heading: string;
+      subheading: string;
+      searchPlaceholder: string;
+      allTypes: string;
+      allStatuses: string;
+      allLanguages: string;
+      showArchived: string;
+      noDraftsTitle: string;
+      noDraftsBody: string;
+      openInEditor: string;
+      duplicate: string;
+      archive: string;
+      deleteBtn: string;
+      deleteConfirmTitle: string;
+      deleteConfirmBody: string;
+      confirmDelete: string;
+      versionsTitle: string;
+      compareVersions: string;
+      saveChanges: string;
+      saveAsNewVersion: string;
+      changeSummaryPlaceholder: string;
+      statusLabels: Record<string, string>;
+      typeLabels: Record<string, string>;
+    };
+    aiHistory: {
+      heading: string;
+      subheading: string;
+      tabRuns: string;
+      tabUsage: string;
+      allTypes: string;
+      allProviders: string;
+      allStatuses: string;
+      noRuns: string;
+      colTime: string;
+      colType: string;
+      colProvider: string;
+      colLanguage: string;
+      colStatus: string;
+      colTokens: string;
+      colDuration: string;
+      colDraft: string;
+      openDraft: string;
+      runDetailTitle: string;
+      totalCalls: string;
+      successRate: string;
+      totalTokens: string;
+      estCost: string;
+      usageByProvider: string;
+      usageByTask: string;
+      statusLabels: Record<string, string>;
+      generationTypeLabels: Record<string, string>;
+    };
   };
 }
 
@@ -362,8 +548,16 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         shortDesc: 'Multimodal title and thumbnail legibility, contrast, and curiosity-gap evaluation.',
       },
       'seo-assistant': {
-        title: 'SEO Assistant',
-        shortDesc: 'Search-intent keyword research, description structuring, and metadata optimization for Arabic and English.',
+        title: 'SEO Studio',
+        shortDesc: 'AI-assisted YouTube titles, descriptions, keyword clusters, and 500-char tag packages in Arabic and English.',
+      },
+      'ai-history': {
+        title: 'AI History & Usage',
+        shortDesc: 'Inspect AI generation runs, provider latency, token consumption, and linked content drafts.',
+      },
+      'draft-library': {
+        title: 'Draft Library',
+        shortDesc: 'Manage scripts, hooks, title/thumbnail analyses, and SEO packages with immutable version history.',
       },
       'channel-analytics': {
         title: 'Channel Analytics',
@@ -426,9 +620,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     dashboard: {
       heading: 'Studio Overview',
-      subheading: 'Phase 2 YouTube Integration & Data Foundation active. Real PostgreSQL, Redis/BullMQ, AI gateway, and YouTube read-only sync telemetry.',
+      subheading: 'Phase 3 AI Content Engine & Content Intelligence active alongside PostgreSQL, Redis/BullMQ, and Phase 2 YouTube foundation.',
       kpiPhase: 'Implementation Phase',
-      kpiPhaseDetail: 'Core platform + YouTube OAuth, sync, analytics & comments',
+      kpiPhaseDetail: 'Core platform + YouTube foundation + AI Content Engine',
       kpiAiProviders: 'Active AI Providers',
       kpiAiDetail: 'Configured in server environment',
       kpiYoutube: 'Connected YouTube Channels',
@@ -564,6 +758,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       sortViews: 'Most Viewed',
       sortLikes: 'Most Liked',
       noVideosYet: 'No synced videos found for this channel yet. Run a Video Sync to ingest uploads.',
+      noChannelsForVideos: 'Connect a YouTube channel first to sync and browse videos here.',
       duration: 'Duration',
       publishedAt: 'Published',
       videoDetailTitle: 'Video Details',
@@ -590,14 +785,49 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       quotaNextReset: 'Next Reset (UTC)',
       quotaDailyLimit: 'Daily Pool Limit',
       quotaHardStopCap: 'Safety Hard-Stop Cap',
-      quotaUsedToday: 'Units Used Today',
+      quotaUsedToday: 'Consumed Today',
       quotaRemaining: 'Remaining Before Hard Stop',
+      quotaConsumedPctLabel: 'consumed today',
+      quotaCapOfPoolLabel: 'of daily pool',
+      quotaUnitsLeftBeforeStop: 'units remaining before safety stop',
       quotaHardStopAlert: 'Daily quota safety hard-stop cap has been reached. Non-essential Data API sync calls are deferred until the next Pacific Time reset.',
       quotaByOperation: 'Usage Breakdown by Operation',
       quotaRecentFailures: 'Recent Blocked / Failed API Calls',
       noQuotaUsageToday: 'No YouTube Data API units consumed today.',
       readOnlyBadge: 'Phase 2 Read-Only',
       openYouTubeHub: 'Open YouTube Hub',
+      syncTypes: {
+        CHANNEL_SYNC: 'Channel Sync',
+        VIDEO_SYNC: 'Video Sync',
+        ANALYTICS_SYNC: 'Analytics Sync',
+        COMMENTS_SYNC: 'Comments Sync',
+        TOKEN_REFRESH: 'Token Refresh',
+      },
+      syncModes: {
+        INITIAL: 'Initial Full Sync',
+        INCREMENTAL: 'Incremental Sync',
+        MANUAL: 'Manual Sync',
+      },
+      syncStatuses: {
+        QUEUED: 'Queued',
+        PROCESSING: 'Processing',
+        COMPLETED: 'Completed',
+        FAILED: 'Failed',
+        DEFERRED_QUOTA: 'Deferred (Quota)',
+        CANCELLED: 'Cancelled',
+      },
+      availabilityStatuses: {
+        AVAILABLE: 'Available',
+        UNAVAILABLE: 'Unavailable',
+        DELETED: 'Deleted',
+      },
+      connectionStatuses: {
+        CONNECTED: 'Connected',
+        DISCONNECTED: 'Disconnected',
+        REVOKED: 'Revoked',
+        TOKEN_EXPIRED: 'Token Expired',
+        ERROR: 'Error',
+      },
     },
     analytics: {
       heading: 'Channel Analytics',
@@ -650,6 +880,207 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       hideReplies: 'Hide replies',
       likes: 'likes',
       openOnYouTube: 'View Video on YouTube',
+    },
+    aiContent: {
+      providerNotConfiguredTitle: 'AI Provider Configuration Required',
+      providerNotConfiguredBody: 'No active AI provider is currently enabled and configured on the server. Enable Gemini or OpenAI in AI Provider Settings and configure its server API key to run live generations.',
+      openAiSettings: 'Open AI Provider Settings',
+      optionalContextLabel: 'Optional YouTube Channel Context',
+      noChannelContext: 'None (general creator mode)',
+      outputLanguage: 'Output Language',
+      arabicLabel: 'Arabic (العربية)',
+      englishLabel: 'English',
+      copy: 'Copy',
+      copied: 'Copied',
+      exportTxt: 'Export TXT',
+      exportMd: 'Export Markdown',
+      saveDraft: 'Save Draft',
+      saveNewVersion: 'Save New Version',
+      savedDraftNotice: 'Saved to Draft Library.',
+      savedVersionNotice: 'Saved new immutable version.',
+      aiEstimateBadge: 'AI-Assisted Estimate (Not Real CTR / Retention)',
+      aiRecommendationBadge: 'AI Recommendation (No Live Search Volume / Trends)',
+      internalApprovalNote: 'Draft approval is internal review status only — does not publish to YouTube.',
+      scriptWriter: {
+        heading: 'AI Script Writer',
+        subheading: 'Generate and edit structured bilingual YouTube scripts with hooks, sections, talking points, transitions, and immutable version drafts.',
+        topicLabel: 'Video Topic / Core Angle',
+        topicPlaceholder: 'e.g. How to build a reliable self-hosted Docker stack for creators',
+        audienceLabel: 'Target Audience',
+        audiencePlaceholder: 'e.g. Tech-savvy YouTube creators and solo developers',
+        formatLabel: 'Script Format',
+        toneLabel: 'Delivery Tone',
+        durationLabel: 'Target Duration',
+        keyPointsLabel: 'Key Points to Cover (one per line)',
+        keyPointsPlaceholder: 'Point 1: Why self-hosting matters\nPoint 2: Docker Compose architecture\nPoint 3: Backup strategy',
+        ctaLabel: 'Call-to-Action Goal',
+        ctaPlaceholder: 'e.g. Subscribe and download the checklist in the description',
+        generateBtn: 'Generate Script',
+        generating: 'Generating Script...',
+        regenerateBtn: 'Regenerate Full Script',
+        improveSection: 'Improve',
+        expandSection: 'Expand',
+        shortenSection: 'Shorten',
+        changeTone: 'Apply Tone',
+        switchLanguage: 'Switch Output Language',
+        workingTitle: 'Working Title',
+        hookSection: 'Opening Hook (First 15–30s)',
+        introSection: 'Introduction & Context',
+        mainSections: 'Main Script Sections',
+        talkingPoints: 'Supporting Talking Points',
+        transitions: 'Transitions',
+        ctaSection: 'Call to Action',
+        closingSection: 'Closing',
+        emptyState: 'Enter your video topic, audience, and format on the left to generate a structured, editable YouTube script.',
+      },
+      hookLab: {
+        heading: 'Hook Lab',
+        subheading: 'Evaluate opening hooks across 8 editorial criteria, uncover weak spots, generate stronger rewrites, and compare versions side by side.',
+        hookInputLabel: 'Opening Hook Text',
+        hookInputPlaceholder: 'Paste your opening 1–3 sentences here...',
+        topicLabel: 'Video Topic',
+        topicPlaceholder: 'e.g. Why most YouTube intros lose 40% of viewers',
+        audienceLabel: 'Target Audience',
+        styleLabel: 'Hook Style',
+        evaluateBtn: 'Evaluate Hook',
+        evaluating: 'Evaluating...',
+        improveBtn: 'Improve & Generate Alternatives',
+        improving: 'Improving...',
+        overallScore: 'Overall AI Estimate',
+        criteriaTitle: '8-Criterion Breakdown',
+        strengths: 'Strengths',
+        weaknesses: 'Weaknesses',
+        explanation: 'Editorial Explanation',
+        suggestions: 'Improvement Suggestions',
+        alternatives: 'Alternative Hooks',
+        compareTitle: 'Before / After Comparison',
+        originalLabel: 'Original Hook',
+        improvedLabel: 'Improved Hook',
+        useHook: 'Load into Editor',
+        emptyState: 'Paste a candidate opening hook and run an evaluation or improvement pass to view the 8-criterion scorecard and alternatives.',
+      },
+      titleThumbLab: {
+        heading: 'Title & Thumbnail Lab',
+        subheading: 'Score multiple title candidates across 8 clarity/clickbait criteria and run multimodal vision critiques on uploaded thumbnail drafts.',
+        tabTitles: 'Title Analyzer',
+        tabThumbnail: 'Thumbnail Critique',
+        tabCompare: 'Title + Thumbnail Pairing',
+        candidatesLabel: 'Candidate Titles (up to 8)',
+        addCandidate: 'Add Candidate',
+        analyzeTitlesBtn: 'Analyze Titles',
+        analyzing: 'Analyzing...',
+        recommendedTitle: 'Recommended Title',
+        alternativeTitles: 'Suggested Alternatives',
+        uploadLabel: 'Upload Thumbnail Image (PNG, JPEG, WEBP — max 5 MB)',
+        uploadHint: 'Validated server-side by binary signature. No external image URLs are fetched.',
+        associatedTitleLabel: 'Paired Video Title (Optional)',
+        analyzeThumbBtn: 'Analyze Thumbnail',
+        visionUnsupportedTitle: 'Vision Model Required for Thumbnail Analysis',
+        actionableSuggestions: 'Actionable Visual Improvements',
+        alignmentNotes: 'Title & Thumbnail Alignment',
+        compareEmpty: 'Analyze at least one title and upload a thumbnail critique to compare your packaging side by side.',
+        saveTitleDraft: 'Save Title Analysis Draft',
+        saveThumbDraft: 'Save Thumbnail Analysis Draft',
+      },
+      seoStudio: {
+        heading: 'SEO Studio',
+        subheading: 'Generate structured YouTube titles, descriptions, keyword groups, hashtags, and 500-character compliant tags in Arabic or English.',
+        workingTitleLabel: 'Working Title (Optional)',
+        summaryLabel: 'Script Summary / Key Takeaways',
+        summaryPlaceholder: 'Briefly summarize what viewers will learn in this video...',
+        generateBtn: 'Generate SEO Package',
+        improveDescBtn: 'Improve Description',
+        altTitlesBtn: 'Generate Alternative Titles',
+        generating: 'Generating SEO Package...',
+        recommendedTitle: 'Recommended Title',
+        altTitles: 'Alternative Titles',
+        description: 'YouTube Description',
+        primaryKeywords: 'Primary Keywords',
+        secondaryKeywords: 'Secondary Keywords',
+        tagsLabel: 'Suggested Tags',
+        tagBudgetLabel: 'YouTube Tag Budget',
+        hashtagsLabel: 'Hashtags',
+        structureLabel: 'Description Structure Plan',
+        searchIntentsLabel: 'Audience Search Intents',
+        emptyState: 'Enter your video topic and optional script summary to generate an editable YouTube SEO package.',
+      },
+      draftLibrary: {
+        heading: 'Draft Library',
+        subheading: 'Central workspace for all AI-assisted scripts, hooks, title/thumbnail analyses, and SEO packages with immutable version snapshots.',
+        searchPlaceholder: 'Search drafts by title...',
+        allTypes: 'All Types',
+        allStatuses: 'All Statuses',
+        allLanguages: 'All Languages',
+        showArchived: 'Include Archived',
+        noDraftsTitle: 'No content drafts yet',
+        noDraftsBody: 'Generate a script, hook, title analysis, thumbnail critique, or SEO package and save it to build your library.',
+        openInEditor: 'Inspect / Edit',
+        duplicate: 'Duplicate',
+        archive: 'Archive',
+        deleteBtn: 'Delete',
+        deleteConfirmTitle: 'Delete Content Draft Permanently?',
+        deleteConfirmBody: 'This permanently deletes the draft and all of its version snapshots from PostgreSQL. This action cannot be undone.',
+        confirmDelete: 'Delete Permanently',
+        versionsTitle: 'Immutable Version History',
+        compareVersions: 'Compare Versions',
+        saveChanges: 'Save Metadata / Status',
+        saveAsNewVersion: 'Save as New Version',
+        changeSummaryPlaceholder: 'Optional change note for this version...',
+        statusLabels: {
+          DRAFT: 'Draft',
+          IN_REVIEW: 'In Review',
+          APPROVED: 'Approved (Internal)',
+          ARCHIVED: 'Archived',
+        },
+        typeLabels: {
+          SCRIPT: 'Script',
+          HOOK: 'Hook',
+          TITLE_ANALYSIS: 'Title Analysis',
+          THUMBNAIL_ANALYSIS: 'Thumbnail Analysis',
+          SEO_PACKAGE: 'SEO Package',
+        },
+      },
+      aiHistory: {
+        heading: 'AI Generation History & Usage',
+        subheading: 'Audit AI generation runs, inspect safe execution metadata, jump to linked drafts, and monitor token consumption.',
+        tabRuns: 'Generation Runs',
+        tabUsage: 'Usage & Token Summary',
+        allTypes: 'All Generation Types',
+        allProviders: 'All Providers',
+        allStatuses: 'All Statuses',
+        noRuns: 'No AI generation runs recorded yet.',
+        colTime: 'Time',
+        colType: 'Generation',
+        colProvider: 'Provider / Model',
+        colLanguage: 'Lang',
+        colStatus: 'Status',
+        colTokens: 'Tokens',
+        colDuration: 'Duration',
+        colDraft: 'Linked Draft',
+        openDraft: 'Open Draft',
+        runDetailTitle: 'Execution Details',
+        totalCalls: 'Total AI Calls',
+        successRate: 'Successful Calls',
+        totalTokens: 'Total Tokens',
+        estCost: 'Estimated Cost (USD)',
+        usageByProvider: 'Breakdown by Provider',
+        usageByTask: 'Breakdown by Task',
+        statusLabels: {
+          QUEUED: 'Queued',
+          PROCESSING: 'Processing',
+          COMPLETED: 'Completed',
+          FAILED: 'Failed',
+        },
+        generationTypeLabels: {
+          script_generate: 'Script Generate',
+          script_regenerate: 'Script Revise',
+          hook_evaluate: 'Hook Evaluate',
+          hook_improve: 'Hook Improve',
+          title_analyze: 'Title Analyze',
+          thumbnail_analyze: 'Thumbnail Critique',
+          seo_generate: 'SEO Package',
+        },
+      },
     },
   },
   ar: {
@@ -734,8 +1165,16 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         shortDesc: 'تقييم متعدد الوسائط لوضوح الصورة المصغرة وتباينها وجاذبية العنوان.',
       },
       'seo-assistant': {
-        title: 'مساعد السيو (SEO)',
-        shortDesc: 'تحسين الكلمات المفتاحية وهيكلة الوصف والوسوم لمحرك بحث يوتيوب بالعربية والإنجليزية.',
+        title: 'استوديو السيو (SEO)',
+        shortDesc: 'إنشاء عناوين وأوصاف وكلمات مفتاحية ووسوم متوافقة مع حد 500 حرف بالذكاء الاصطناعي للعربية والإنجليزية.',
+      },
+      'ai-history': {
+        title: 'سجل التوليد والاستهلاك',
+        shortDesc: 'متابعة عمليات التوليد بالذكاء الاصطناعي وزمن الاستجابة واستهلاك الرموز والمسودات المرتبطة.',
+      },
+      'draft-library': {
+        title: 'مكتبة المسودات',
+        shortDesc: 'إدارة مسودات النصوص والخطافات وتحليلات العناوين والصور المصغرة وحزم السيو بسجل إصدارات محفوظ.',
       },
       'channel-analytics': {
         title: 'تحليلات القناة',
@@ -798,9 +1237,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     dashboard: {
       heading: 'نظرة عامة على الاستوديو',
-      subheading: 'المرحلة الثانية (تكامل يوتيوب وأساس البيانات) نشطة. جميع المؤشرات تعكس حالة PostgreSQL وRedis وYouTube API الفعلية دون أي بيانات وهمية.',
+      subheading: 'المرحلة الثالثة (محرك إنتاج المحتوى بالذكاء الاصطناعي) نشطة جنباً إلى جنب مع PostgreSQL وRedis وأساس يوتيوب.',
       kpiPhase: 'مرحلة التنفيذ الحالية',
-      kpiPhaseDetail: 'المنصة الأساسية + ربط OAuth ومزامنة يوتيوب والتحليلات والتعليقات',
+      kpiPhaseDetail: 'المنصة الأساسية + أساس يوتيوب + محرك المحتوى بالذكاء الاصطناعي',
       kpiAiProviders: 'مزودو الذكاء الاصطناعي النشطون',
       kpiAiDetail: 'مُعدّون في متغيرات بيئة الخادم',
       kpiYoutube: 'قنوات يوتيوب المتصلة',
@@ -936,6 +1375,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       sortViews: 'الأكثر مشاهدة',
       sortLikes: 'الأكثر إعجاباً',
       noVideosYet: 'لا توجد فيديوهات متزامنة لهذه القناة بعد. شغّل مزامنة الفيديوهات لجلب المقاطع.',
+      noChannelsForVideos: 'اربط قناة يوتيوب أولاً لمزامنة الفيديوهات واستعراضها هنا.',
       duration: 'المدة',
       publishedAt: 'تاريخ النشر',
       videoDetailTitle: 'تفاصيل الفيديو',
@@ -962,14 +1402,49 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       quotaNextReset: 'موعد التصفير القادم (UTC)',
       quotaDailyLimit: 'الحد اليومي الكلي',
       quotaHardStopCap: 'سقف الإيقاف الوقائي',
-      quotaUsedToday: 'الوحدات المستهلكة اليوم',
+      quotaUsedToday: 'المستهلك اليوم',
       quotaRemaining: 'المتبقي قبل سقف الإيقاف',
+      quotaConsumedPctLabel: 'مستهلك اليوم',
+      quotaCapOfPoolLabel: 'من الرصيد اليومي',
+      quotaUnitsLeftBeforeStop: 'وحدة متبقية قبل الإيقاف الوقائي',
       quotaHardStopAlert: 'تم بلوغ سقف الإيقاف الوقائي للحصة اليومية. سيتم تأجيل مهام Data API غير الضرورية حتى موعد التصفير القادم.',
       quotaByOperation: 'تفصيل الاستهلاك حسب العملية',
       quotaRecentFailures: 'أحدث الطلبات المحظورة أو الفاشلة',
       noQuotaUsageToday: 'لم تُستهلك أي وحدات من حصة YouTube Data API اليوم.',
       readOnlyBadge: 'المرحلة 2 — قراءة فقط',
       openYouTubeHub: 'فتح مركز يوتيوب',
+      syncTypes: {
+        CHANNEL_SYNC: 'مزامنة القناة',
+        VIDEO_SYNC: 'مزامنة الفيديوهات',
+        ANALYTICS_SYNC: 'مزامنة التحليلات',
+        COMMENTS_SYNC: 'مزامنة التعليقات',
+        TOKEN_REFRESH: 'تحديث الرمز',
+      },
+      syncModes: {
+        INITIAL: 'مزامنة أولية كاملة',
+        INCREMENTAL: 'مزامنة تزايدية',
+        MANUAL: 'مزامنة يدوية',
+      },
+      syncStatuses: {
+        QUEUED: 'في الانتظار',
+        PROCESSING: 'قيد التنفيذ',
+        COMPLETED: 'مكتملة',
+        FAILED: 'فشلت',
+        DEFERRED_QUOTA: 'مؤجلة (الحصة)',
+        CANCELLED: 'ملغاة',
+      },
+      availabilityStatuses: {
+        AVAILABLE: 'متاح',
+        UNAVAILABLE: 'غير متاح',
+        DELETED: 'محذوف',
+      },
+      connectionStatuses: {
+        CONNECTED: 'متصلة',
+        DISCONNECTED: 'مفصولة',
+        REVOKED: 'ملغاة الصلاحية',
+        TOKEN_EXPIRED: 'منتهية الصلاحية',
+        ERROR: 'خطأ',
+      },
     },
     analytics: {
       heading: 'تحليلات القناة',
@@ -1022,6 +1497,207 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       hideReplies: 'إخفاء الردود',
       likes: 'إعجاب',
       openOnYouTube: 'مشاهدة الفيديو على يوتيوب',
+    },
+    aiContent: {
+      providerNotConfiguredTitle: 'يلزم تفعيل وإعداد مزود ذكاء اصطناعي',
+      providerNotConfiguredBody: 'لا يوجد مزود ذكاء اصطناعي مُفعّل ومضبوط حالياً على الخادم. فعّل Gemini أو OpenAI من إعدادات مزودي الذكاء الاصطناعي واضبط مفتاح API في بيئة الخادم.',
+      openAiSettings: 'فتح إعدادات مزودي الذكاء الاصطناعي',
+      optionalContextLabel: 'سياق قناة يوتيوب (اختياري)',
+      noChannelContext: 'بدون قناة (وضع الإنتاج العام)',
+      outputLanguage: 'لغة الإخراج',
+      arabicLabel: 'العربية',
+      englishLabel: 'English',
+      copy: 'نسخ',
+      copied: 'تم النسخ',
+      exportTxt: 'تصدير TXT',
+      exportMd: 'تصدير Markdown',
+      saveDraft: 'حفظ كمسودة',
+      saveNewVersion: 'حفظ كإصدار جديد',
+      savedDraftNotice: 'تم الحفظ في مكتبة المسودات.',
+      savedVersionNotice: 'تم حفظ إصدار جديد غير قابل للتعديل.',
+      aiEstimateBadge: 'تقدير بالذكاء الاصطناعي فقط (وليس CTR أو احتفاظاً فعلياً)',
+      aiRecommendationBadge: 'توصية بالذكاء الاصطناعي (دون بيانات حجم بحث مباشرة أو Trends)',
+      internalApprovalNote: 'اعتماد المسودة هو حالة مراجعة داخلية فقط ولا يؤدي إلى النشر على يوتيوب.',
+      scriptWriter: {
+        heading: 'كاتب النصوص بالذكاء الاصطناعي',
+        subheading: 'إنشاء وتحرير سيناريوهات يوتيوب مهيكلة بالعربية والإنجليزية مع الافتتاحية والمحاور ونقاط الحديث والانتقالات وسجل الإصدارات.',
+        topicLabel: 'موضوع الفيديو / الزاوية الأساسية',
+        topicPlaceholder: 'مثال: كيف تبني بيئة Docker ذاتية الاستضافة لصناع المحتوى',
+        audienceLabel: 'الجمهور المستهدف',
+        audiencePlaceholder: 'مثال: صناع المحتوى التقني والمطورون المستقلون',
+        formatLabel: 'قالب السيناريو',
+        toneLabel: 'نبرة الإلقاء',
+        durationLabel: 'المدة المتوقعة',
+        keyPointsLabel: 'النقاط الأساسية (نقطة في كل سطر)',
+        keyPointsPlaceholder: 'النقطة 1: لماذا الاستضافة الذاتية\nالنقطة 2: معمارية Docker Compose\nالنقطة 3: خطة النسخ الاحتياطي',
+        ctaLabel: 'هدف الدعوة لاتخاذ إجراء (CTA)',
+        ctaPlaceholder: 'مثال: الاشتراك في القناة وتحميل قائمة التحقق من الوصف',
+        generateBtn: 'توليد السيناريو',
+        generating: 'جارٍ توليد السيناريو...',
+        regenerateBtn: 'إعادة توليد السيناريو بالكامل',
+        improveSection: 'تحسين',
+        expandSection: 'توسيع',
+        shortenSection: 'اختصار',
+        changeTone: 'تطبيق النبرة',
+        switchLanguage: 'تغيير لغة الإخراج',
+        workingTitle: 'العنوان المقترح',
+        hookSection: 'الافتتاحية (أول 15–30 ثانية)',
+        introSection: 'المقدمة والتمهيد',
+        mainSections: 'المحاور الرئيسية للسيناريو',
+        talkingPoints: 'نقاط الحديث الداعمة',
+        transitions: 'جمل الانتقال',
+        ctaSection: 'الدعوة لاتخاذ إجراء (CTA)',
+        closingSection: 'الخاتمة',
+        emptyState: 'أدخل موضوع الفيديو والجمهور المستهدف والقالب لإنشاء سيناريو يوتيوب مهيكل وقابل للتحرير.',
+      },
+      hookLab: {
+        heading: 'مختبر الخطافات (Hook Lab)',
+        subheading: 'قيّم افتتاحيات الفيديوهات عبر 8 معايير دقيقة، اكتشف نقاط الضعف، طوّر الصياغة، وقارن النسخ جنباً إلى جنب.',
+        hookInputLabel: 'نص الافتتاحية (Hook)',
+        hookInputPlaceholder: 'اكتب أو الصق أول 1–3 جمل افتتاحية هنا...',
+        topicLabel: 'موضوع الفيديو',
+        topicPlaceholder: 'مثال: لماذا تخسر أغلب مقدمات يوتيوب 40% من المشاهدين',
+        audienceLabel: 'الجمهور المستهدف',
+        styleLabel: 'أسلوب الخطاف',
+        evaluateBtn: 'تقييم الافتتاحية',
+        evaluating: 'جارٍ التقييم...',
+        improveBtn: 'تحسين وتوليد بدائل',
+        improving: 'جارٍ التحسين...',
+        overallScore: 'التقييم الإجمالي التقديري',
+        criteriaTitle: 'تحليل المعايير الثمانية',
+        strengths: 'نقاط القوة',
+        weaknesses: 'نقاط الضعف',
+        explanation: 'التفسير التحريري',
+        suggestions: 'مقترحات التحسين',
+        alternatives: 'افتتاحيات بديلة',
+        compareTitle: 'مقارنة قبل وبعد',
+        originalLabel: 'الافتتاحية الأصلية',
+        improvedLabel: 'الافتتاحية المحسّنة',
+        useHook: 'اعتماد في المحرر',
+        emptyState: 'أدخل افتتاحية مقترحة وشغّل التقييم أو التحسين لعرض بطاقة المعايير الثمانية والبدائل.',
+      },
+      titleThumbLab: {
+        heading: 'مختبر العناوين والصور المصغرة',
+        subheading: 'قيّم عدة عناوين مرشحة عبر 8 معايير للوضوح ومخاطر العناوين المضللة، وحلّل الصور المصغرة المرفوعة عبر نماذج الرؤية.',
+        tabTitles: 'محلل العناوين',
+        tabThumbnail: 'نقد الصورة المصغرة',
+        tabCompare: 'مقارنة العنوان والصورة',
+        candidatesLabel: 'العناوين المرشحة (حتى 8 عناوين)',
+        addCandidate: 'إضافة عنوان مرشح',
+        analyzeTitlesBtn: 'تحليل العناوين',
+        analyzing: 'جارٍ التحليل...',
+        recommendedTitle: 'العنوان الموصى به',
+        alternativeTitles: 'عناوين بديلة مقترحة',
+        uploadLabel: 'رفع صورة مصغرة (PNG أو JPEG أو WEBP — بحد أقصى 5 ميجابايت)',
+        uploadHint: 'يتم فحص نوع الملف على الخادم عبر البصمة الثنائية دون جلب أي روابط خارجية.',
+        associatedTitleLabel: 'عنوان الفيديو المقترن (اختياري)',
+        analyzeThumbBtn: 'تحليل الصورة المصغرة',
+        visionUnsupportedTitle: 'يتطلب تحليل الصورة المصغرة نموذج رؤية بصرية',
+        actionableSuggestions: 'تحسينات بصرية عملية',
+        alignmentNotes: 'توافق العنوان والصورة المصغرة',
+        compareEmpty: 'حلّل عنواناً واحداً على الأقل وارفع صورة مصغرة لتحليلها ثم قارن التناسق بينهما هنا.',
+        saveTitleDraft: 'حفظ تحليل العناوين كمسودة',
+        saveThumbDraft: 'حفظ تحليل الصورة كمسودة',
+      },
+      seoStudio: {
+        heading: 'استوديو السيو (SEO Studio)',
+        subheading: 'أنشئ حزم سيو متكاملة تشمل العنوان والوصف والكلمات المفتاحية والهاشتاجات ووسوم يوتيوب ضمن حد 500 حرف.',
+        workingTitleLabel: 'العنوان المبدئي (اختياري)',
+        summaryLabel: 'ملخص السيناريو أو أبرز النقاط',
+        summaryPlaceholder: 'لخّص بإيجاز ما سيتعلمه المشاهد في هذا الفيديو...',
+        generateBtn: 'توليد حزمة السيو',
+        improveDescBtn: 'تحسين الوصف',
+        altTitlesBtn: 'توليد عناوين بديلة',
+        generating: 'جارٍ توليد حزمة السيو...',
+        recommendedTitle: 'العنوان الموصى به',
+        altTitles: 'عناوين بديلة',
+        description: 'وصف يوتيوب',
+        primaryKeywords: 'الكلمات المفتاحية الأساسية',
+        secondaryKeywords: 'الكلمات المفتاحية الثانوية',
+        tagsLabel: 'الوسوم المقترحة (Tags)',
+        tagBudgetLabel: 'ميزانية وسوم يوتيوب',
+        hashtagsLabel: 'الهاشتاجات',
+        structureLabel: 'هيكل الوصف المقترح',
+        searchIntentsLabel: 'نيات البحث لدى الجمهور',
+        emptyState: 'أدخل موضوع الفيديو وملخصاً اختيارياً لتوليد حزمة سيو قابلة للتحرير والحفظ.',
+      },
+      draftLibrary: {
+        heading: 'مكتبة المسودات',
+        subheading: 'مساحة موحدة لإدارة مسودات النصوص والخطافات وتحليلات العناوين والصور المصغرة وحزم السيو مع سجل إصدارات محفوظ.',
+        searchPlaceholder: 'ابحث في المسودات بالعنوان...',
+        allTypes: 'كل الأنواع',
+        allStatuses: 'كل الحالات',
+        allLanguages: 'كل اللغات',
+        showArchived: 'عرض المؤرشفة',
+        noDraftsTitle: 'لا توجد مسودات محتوى بعد',
+        noDraftsBody: 'أنشئ سيناريو أو خطافاً أو تحليل عنوان أو صورة مصغرة أو حزمة سيو واحفظها لتظهر هنا.',
+        openInEditor: 'عرض / تحرير',
+        duplicate: 'نسخ المسودة',
+        archive: 'أرشفة',
+        deleteBtn: 'حذف',
+        deleteConfirmTitle: 'حذف المسودة نهائياً؟',
+        deleteConfirmBody: 'سيتم حذف هذه المسودة وجميع إصداراتها المحفوظة نهائياً من PostgreSQL ولا يمكن التراجع عن هذا الإجراء.',
+        confirmDelete: 'حذف نهائي',
+        versionsTitle: 'سجل الإصدارات المحفوظ',
+        compareVersions: 'مقارنة إصدارين',
+        saveChanges: 'حفظ البيانات والحالة',
+        saveAsNewVersion: 'حفظ كإصدار جديد',
+        changeSummaryPlaceholder: 'ملاحظة اختيارية عن التعديل في هذا الإصدار...',
+        statusLabels: {
+          DRAFT: 'مسودة',
+          IN_REVIEW: 'قيد المراجعة',
+          APPROVED: 'معتمدة (داخلياً)',
+          ARCHIVED: 'مؤرشفة',
+        },
+        typeLabels: {
+          SCRIPT: 'سيناريو',
+          HOOK: 'خطاف',
+          TITLE_ANALYSIS: 'تحليل عناوين',
+          THUMBNAIL_ANALYSIS: 'تحليل صورة مصغرة',
+          SEO_PACKAGE: 'حزمة سيو',
+        },
+      },
+      aiHistory: {
+        heading: 'سجل التوليد واستهلاك الذكاء الاصطناعي',
+        subheading: 'استعرض عمليات التوليد المسجلة وبيانات التنفيذ الآمنة والانتقال إلى المسودات المرتبطة وملخص استهلاك الرموز.',
+        tabRuns: 'سجل التوليد',
+        tabUsage: 'ملخص الاستهلاك والرموز',
+        allTypes: 'كل أنواع التوليد',
+        allProviders: 'كل المزودين',
+        allStatuses: 'كل الحالات',
+        noRuns: 'لم تُسجّل أي عمليات توليد بالذكاء الاصطناعي بعد.',
+        colTime: 'الوقت',
+        colType: 'العملية',
+        colProvider: 'المزود / النموذج',
+        colLanguage: 'اللغة',
+        colStatus: 'الحالة',
+        colTokens: 'الرموز',
+        colDuration: 'المدة',
+        colDraft: 'المسودة المرتبطة',
+        openDraft: 'فتح المسودة',
+        runDetailTitle: 'تفاصيل التنفيذ',
+        totalCalls: 'إجمالي الطلبات',
+        successRate: 'الطلبات الناجحة',
+        totalTokens: 'إجمالي الرموز',
+        estCost: 'التكلفة التقديرية (USD)',
+        usageByProvider: 'التوزيع حسب المزود',
+        usageByTask: 'التوزيع حسب المهمة',
+        statusLabels: {
+          QUEUED: 'في الانتظار',
+          PROCESSING: 'قيد التنفيذ',
+          COMPLETED: 'مكتمل',
+          FAILED: 'فشل',
+        },
+        generationTypeLabels: {
+          script_generate: 'توليد سيناريو',
+          script_regenerate: 'تعديل سيناريو',
+          hook_evaluate: 'تقييم خطاف',
+          hook_improve: 'تحسين خطاف',
+          title_analyze: 'تحليل عناوين',
+          thumbnail_analyze: 'نقد صورة مصغرة',
+          seo_generate: 'توليد حزمة سيو',
+        },
+      },
     },
   },
 };

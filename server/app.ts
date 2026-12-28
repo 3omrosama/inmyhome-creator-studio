@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import express, { type Express, type Request, type Response } from 'express';
+import {
+  aiContentEngineService,
+  type AiContentEngineService,
+} from './ai/content-engine.service.ts';
 import { aiOrchestrator, type AiOrchestrator } from './ai/orchestrator.ts';
 import {
   bootstrapAdminAccount,
@@ -28,6 +32,10 @@ import { aiRepository, type AiRepository } from './repositories/ai.repository.ts
 import { auditRepository, type AuditRepository } from './repositories/audit.repository.ts';
 import { authRepository, type AuthRepository } from './repositories/auth.repository.ts';
 import {
+  contentDraftRepository,
+  type ContentDraftRepository,
+} from './repositories/content-draft.repository.ts';
+import {
   workspaceRepository,
   type WorkspaceRepository,
 } from './repositories/workspace.repository.ts';
@@ -35,6 +43,8 @@ import {
   youtubeRepository,
   type YouTubeRepository,
 } from './repositories/youtube.repository.ts';
+import { createAiContentRouter } from './routes/ai-content.routes.ts';
+import { createContentDraftsRouter } from './routes/content-drafts.routes.ts';
 import { createYouTubeRouter } from './routes/youtube.routes.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
 import { youtubeOAuthService, type YouTubeOAuthService } from './youtube/oauth.service.ts';
@@ -68,6 +78,8 @@ export interface AppDependencies {
   aiRepo?: AiRepository;
   auditRepo?: AuditRepository;
   orchestrator?: AiOrchestrator;
+  contentDraftRepo?: ContentDraftRepository;
+  aiContentEngine?: AiContentEngineService;
   youtubeRepo?: YouTubeRepository;
   youtubeOAuth?: YouTubeOAuthService;
   youtubeQuota?: YouTubeQuotaService;
@@ -111,6 +123,17 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   };
   const aiRepo = overrides.aiRepo ?? aiRepository;
   const orchestrator = overrides.orchestrator ?? aiOrchestrator;
+  const draftRepo = overrides.contentDraftRepo ?? contentDraftRepository;
+  const contentEngine =
+    overrides.aiContentEngine ??
+    (overrides.orchestrator || overrides.contentDraftRepo || overrides.youtubeRepo || overrides.auditRepo
+      ? new (aiContentEngineService.constructor as typeof AiContentEngineService)({
+          orchestrator,
+          draftRepo,
+          youtubeRepo: overrides.youtubeRepo ?? youtubeRepository,
+          auditRepo: authDeps.auditRepo,
+        })
+      : aiContentEngineService);
   const ytRepo = overrides.youtubeRepo ?? youtubeRepository;
   const ytOAuth = overrides.youtubeOAuth ?? youtubeOAuthService;
   const ytQuota = overrides.youtubeQuota ?? youtubeQuotaService;
@@ -122,7 +145,14 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  const defaultJsonParser = express.json({ limit: '1mb' });
+  app.use((req, res, next) => {
+    if (req.path === '/api/v1/ai/thumbnails/analyze') {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
   app.use(cookieParser());
 
   // ============================================================================
@@ -355,10 +385,10 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
 
         sendOk(res, {
           phase: {
-            currentPhase: 2,
+            currentPhase: 3,
             totalPhases: 7,
-            implementedModulesCount: 6,
-            totalModulesCount: 19,
+            implementedModulesCount: 12,
+            totalModulesCount: 21,
           },
           infrastructure: {
             databaseEngine: 'PostgreSQL (Prisma)',
@@ -780,6 +810,34 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
       syncOrchestrator: ytOrchestrator,
     }),
   );
+
+  // ============================================================================
+  // Phase 3: AI Content Engine & Content Draft Library
+  // ============================================================================
+  app.use(
+    '/api/v1/ai',
+    createAiContentRouter({
+      requireAuth,
+      engineService: contentEngine,
+      draftRepo,
+      aiRepo,
+      rateLimiter: authDeps.rateLimiter,
+    }),
+  );
+
+  app.use(
+    '/api/v1/content/drafts',
+    createContentDraftsRouter({
+      requireAuth,
+      draftRepo,
+      auditRepo: authDeps.auditRepo,
+    }),
+  );
+
+  // Ensure unknown /api/* routes always return JSON 404 instead of falling through to SPA HTML
+  app.all('/api/*', (_req: Request, res: Response) => {
+    sendError(res, 404, 'API_ROUTE_NOT_FOUND', 'The requested API endpoint does not exist.');
+  });
 
   return app;
 }

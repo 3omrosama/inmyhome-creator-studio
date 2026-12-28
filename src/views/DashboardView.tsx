@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Youtube,
 } from 'lucide-react';
+import { BidiCounter } from '../components/BidiCounter';
 import { TRANSLATIONS } from '../i18n/translations';
 import { apiRequest, ApiError } from '../lib/api';
 import type { Locale, ModuleId, SystemOverviewData } from '../types/studio';
@@ -114,10 +115,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ locale, onNavigate
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                  {data.phase.currentPhase} / {data.phase.totalPhases}
+                  <BidiCounter
+                    current={data.phase.currentPhase}
+                    total={data.phase.totalPhases}
+                    separator=" / "
+                  />
                 </span>
                 <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                  ({data.phase.implementedModulesCount}/{data.phase.totalModulesCount})
+                  (
+                  <BidiCounter
+                    current={data.phase.implementedModulesCount}
+                    total={data.phase.totalModulesCount}
+                    separator="/"
+                  />
+                  )
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
@@ -131,7 +142,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ locale, onNavigate
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                  {data.ai.activeConfiguredProviders} / {data.ai.registeredProviders}
+                  <BidiCounter
+                    current={data.ai.activeConfiguredProviders}
+                    total={data.ai.registeredProviders}
+                    separator=" / "
+                  />
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
@@ -268,44 +283,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ locale, onNavigate
                       : t.dashboard.youtubeReadinessEmpty}
                   </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-200 dark:border-slate-800">
-                    <div>
-                      <div className="text-slate-500 dark:text-slate-400 font-mono">YOUTUBE_CLIENT_ID</div>
+                  <dl className="space-y-2.5 text-xs pt-3 border-t border-slate-200 dark:border-slate-800">
+                    {(
+                      [
+                        {
+                          key: 'YOUTUBE_CLIENT_ID',
+                          present: data.youtube.oauthClientIdPresent,
+                        },
+                        {
+                          key: 'YOUTUBE_CLIENT_SECRET',
+                          present: data.youtube.oauthClientSecretPresent,
+                        },
+                        {
+                          key: 'YOUTUBE_REDIRECT_URI',
+                          present: data.youtube.redirectUriPresent,
+                        },
+                      ] as const
+                    ).map((item) => (
                       <div
-                        className={`mt-1 font-medium ${
-                          data.youtube.oauthClientIdPresent
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-amber-600 dark:text-amber-400'
-                        }`}
+                        key={item.key}
+                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80"
                       >
-                        {data.youtube.oauthClientIdPresent ? t.common.configured : t.common.notConfigured}
+                        <dt dir="ltr" className="text-slate-600 dark:text-slate-300 font-mono break-all">
+                          {item.key}
+                        </dt>
+                        <dd
+                          className={`font-medium shrink-0 ${
+                            item.present
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {item.present ? t.common.configured : t.common.notConfigured}
+                        </dd>
                       </div>
-                    </div>
-                    <div>
-                      <div className="text-slate-500 dark:text-slate-400 font-mono">YOUTUBE_CLIENT_SECRET</div>
-                      <div
-                        className={`mt-1 font-medium ${
-                          data.youtube.oauthClientSecretPresent
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-amber-600 dark:text-amber-400'
-                        }`}
-                      >
-                        {data.youtube.oauthClientSecretPresent ? t.common.configured : t.common.notConfigured}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-slate-500 dark:text-slate-400 font-mono">YOUTUBE_REDIRECT_URI</div>
-                      <div
-                        className={`mt-1 font-medium ${
-                          data.youtube.redirectUriPresent
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-amber-600 dark:text-amber-400'
-                        }`}
-                      >
-                        {data.youtube.redirectUriPresent ? t.common.configured : t.common.notConfigured}
-                      </div>
-                    </div>
-                  </div>
+                    ))}
+                  </dl>
                 </div>
 
                 <div className="p-4 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/20 flex items-start gap-3">
