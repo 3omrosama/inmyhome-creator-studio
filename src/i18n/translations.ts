@@ -611,6 +611,113 @@ export interface TranslationDictionary {
       statusLabels: Record<string, string>;
     };
   };
+  phase5: {
+    media: {
+      heading: string;
+      subheading: string;
+      tabLibrary: string;
+      tabJobs: string;
+      uploadTitle: string;
+      uploadDropHint: string;
+      uploadFormatsHint: string;
+      assetTitleLabel: string;
+      assetTitlePlaceholder: string;
+      linkVideoLabel: string;
+      noLinkedVideo: string;
+      uploadBtn: string;
+      uploading: string;
+      searchPlaceholder: string;
+      noAssetsTitle: string;
+      noAssetsBody: string;
+      previewTitle: string;
+      metadataTitle: string;
+      profilesTitle: string;
+      derivativesTitle: string;
+      jobsTitle: string;
+      runProfileBtn: string;
+      runningJob: string;
+      retryJob: string;
+      cancelJob: string;
+      deleteAsset: string;
+      deleteConfirm: string;
+      downloadFile: string;
+      noDerivatives: string;
+      noJobs: string;
+      runtimeAvailable: string;
+      runtimeUnavailable: string;
+      sourcePreservedNote: string;
+      duration: string;
+      resolution: string;
+      codecs: string;
+      fileSize: string;
+      compatibility: string;
+      openChapters: string;
+      openShorts: string;
+    };
+    chapters: {
+      heading: string;
+      subheading: string;
+      selectTargetLabel: string;
+      noTargetsHint: string;
+      transcriptTitle: string;
+      transcriptEmpty: string;
+      transcriptPlaceholder: string;
+      uploadTranscriptFile: string;
+      saveTranscriptBtn: string;
+      savingTranscript: string;
+      sttUnavailableTitle: string;
+      generateBtn: string;
+      generating: string;
+      editorTitle: string;
+      addChapter: string;
+      saveDraftBtn: string;
+      validateBtn: string;
+      approveBtn: string;
+      exportCopyBtn: string;
+      copiedExport: string;
+      validationPassed: string;
+      validationFailed: string;
+      reapprovalWarning: string;
+      approvalNote: string;
+      draftHistoryTitle: string;
+      noDraftYet: string;
+      colTime: string;
+      colTitle: string;
+      colDescription: string;
+    };
+    shorts: {
+      heading: string;
+      subheading: string;
+      selectTargetLabel: string;
+      discoverBtn: string;
+      discovering: string;
+      noCandidatesTitle: string;
+      noCandidatesBody: string;
+      measuredSignalsTitle: string;
+      aiAssessmentTitle: string;
+      retentionAvailable: string;
+      retentionUnavailable: string;
+      localMediaReady: string;
+      localMediaMissing: string;
+      cropModeLabel: string;
+      cropCenter: string;
+      cropCustomOffset: string;
+      cropBlurBg: string;
+      cropOffsetLabel: string;
+      burnSubtitlesLabel: string;
+      startSecLabel: string;
+      endSecLabel: string;
+      saveCandidateBtn: string;
+      approveCandidateBtn: string;
+      renderVerticalBtn: string;
+      rendering: string;
+      previewRenderedTitle: string;
+      downloadShortBtn: string;
+      noAutoPublishNote: string;
+      reasonsTitle: string;
+      excerptTitle: string;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
@@ -768,9 +875,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     dashboard: {
       heading: 'Studio Overview',
-      subheading: 'Phase 4 Advanced Analytics & Intelligence Engine active alongside PostgreSQL, Redis/BullMQ, YouTube Data/Analytics v2, and AI Content Engine.',
+      subheading: 'Phase 5 Video Processing, Chapters Generator, and Shorts Discovery active alongside PostgreSQL, Redis/BullMQ, YouTube Data/Analytics v2, AI Studio, and Intelligence Engine.',
       kpiPhase: 'Implementation Phase',
-      kpiPhaseDetail: 'Core + YouTube + AI Studio + Advanced Analytics & Intelligence',
+      kpiPhaseDetail: 'Core + YouTube + AI Studio + Analytics + Video Processing & Shorts',
       kpiAiProviders: 'Active AI Providers',
       kpiAiDetail: 'Configured in server environment',
       kpiYoutube: 'Connected YouTube Channels',
@@ -1404,6 +1511,113 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           SYNC_ERROR: 'Sync Error',
           NOT_FOUND: 'Not Found',
         },
+      },
+    },
+    phase5: {
+      media: {
+        heading: 'Video Processing & Media Library',
+        subheading: 'Upload local video/audio masters, inspect real FFprobe metadata, and run isolated FFmpeg transcoding, thumbnail capture, and audio extraction profiles.',
+        tabLibrary: 'Media Library',
+        tabJobs: 'Processing Jobs Monitor',
+        uploadTitle: 'Upload Local Studio Media',
+        uploadDropHint: 'Choose a video or audio file (MP4, MOV, WebM, MKV, MP3, WAV) to stream directly to persistent workspace storage.',
+        uploadFormatsHint: 'Validated server-side via binary magic bytes and FFprobe. Originals are never overwritten.',
+        assetTitleLabel: 'Asset Title (Optional)',
+        assetTitlePlaceholder: 'e.g. Episode 14 Studio Master',
+        linkVideoLabel: 'Link to Synced YouTube Video (Optional)',
+        noLinkedVideo: 'Standalone local media asset',
+        uploadBtn: 'Upload Media Asset',
+        uploading: 'Uploading...',
+        searchPlaceholder: 'Search media assets by title or filename...',
+        noAssetsTitle: 'No media assets uploaded yet',
+        noAssetsBody: 'Upload a local studio video or audio file above to inspect metadata, generate web derivatives, extract audio, or render vertical Shorts.',
+        previewTitle: 'Authenticated Media Preview',
+        metadataTitle: 'FFprobe Technical Metadata',
+        profilesTitle: 'Processing Profiles',
+        derivativesTitle: 'Generated Derivatives',
+        jobsTitle: 'Processing Jobs',
+        runProfileBtn: 'Run Profile',
+        runningJob: 'Queueing...',
+        retryJob: 'Retry',
+        cancelJob: 'Cancel',
+        deleteAsset: 'Delete Asset',
+        deleteConfirm: 'Delete this media asset permanently from storage?',
+        downloadFile: 'Download',
+        noDerivatives: 'No derivative outputs generated for this asset yet.',
+        noJobs: 'No processing jobs recorded yet.',
+        runtimeAvailable: 'FFmpeg & FFprobe Ready',
+        runtimeUnavailable: 'Worker FFmpeg Binary Required (worker-media)',
+        sourcePreservedNote: 'Original source files are strictly preserved; every profile writes a new linked derivative.',
+        duration: 'Duration',
+        resolution: 'Resolution',
+        codecs: 'Codecs',
+        fileSize: 'File Size',
+        compatibility: 'Compatibility',
+        openChapters: 'Chapters',
+        openShorts: 'Shorts',
+      },
+      chapters: {
+        heading: 'Chapters Generator',
+        subheading: 'Upload SRT, WebVTT, or timestamped transcripts, generate AI-grounded YouTube chapters, validate official YouTube rules, approve, and export.',
+        selectTargetLabel: 'Target Video or Media Asset',
+        noTargetsHint: 'Upload a local video in Video Processing or sync a YouTube video first.',
+        transcriptTitle: 'Timestamped Transcript Source',
+        transcriptEmpty: 'No transcript saved for this video yet. Paste SRT, WebVTT, or MM:SS timestamped lines below.',
+        transcriptPlaceholder: '00:00 Introduction and overview\n00:45 Architecture walkthrough\n02:10 Live benchmark results...',
+        uploadTranscriptFile: 'Load .srt / .vtt / .txt File',
+        saveTranscriptBtn: 'Save Transcript',
+        savingTranscript: 'Saving...',
+        sttUnavailableTitle: 'Automatic Speech-to-Text Not Configured',
+        generateBtn: 'Generate Chapters with AI',
+        generating: 'Generating Chapters...',
+        editorTitle: 'Interactive Chapters Editor',
+        addChapter: 'Add Chapter',
+        saveDraftBtn: 'Save Draft',
+        validateBtn: 'Validate Rules',
+        approveBtn: 'Approve Chapters',
+        exportCopyBtn: 'Copy YouTube Chapters',
+        copiedExport: 'Copied!',
+        validationPassed: 'All YouTube chapter rules passed (00:00 start, >=3 chapters, >=10s spacing).',
+        validationFailed: 'YouTube chapter validation found issues that must be resolved before approval.',
+        reapprovalWarning: 'Approved chapters were modified — explicit re-approval is required before release use.',
+        approvalNote: 'Approval marks chapters ready for export/publishing workflows; NDS Creator Studio never modifies YouTube descriptions automatically.',
+        draftHistoryTitle: 'Saved Draft Versions',
+        noDraftYet: 'Save a timestamped transcript and click "Generate Chapters with AI" to create your first chapter draft.',
+        colTime: 'Start (sec)',
+        colTitle: 'Chapter Title',
+        colDescription: 'Notes',
+      },
+      shorts: {
+        heading: 'Shorts Discovery & Vertical Rendering',
+        subheading: 'Discover short-form clip candidates grounded in transcripts, chapters, and verified retention curves, then render 9:16 vertical MP4 clips via FFmpeg.',
+        selectTargetLabel: 'Target Video or Media Asset',
+        discoverBtn: 'Discover Shorts Candidates',
+        discovering: 'Discovering Clips...',
+        noCandidatesTitle: 'No Shorts candidates discovered yet',
+        noCandidatesBody: 'Save a timestamped transcript for this video in Chapters Generator (or select a video with a transcript), then run Shorts Discovery.',
+        measuredSignalsTitle: 'Measured Signals (Verified Data)',
+        aiAssessmentTitle: 'AI Editorial Assessment (Advisory)',
+        retentionAvailable: 'Verified YouTube Retention Available',
+        retentionUnavailable: 'Retention Data Unavailable (Not Fabricated)',
+        localMediaReady: 'Local Source Video Ready for 9:16 Render',
+        localMediaMissing: 'Local Source Video Missing — Upload in Video Processing to Render',
+        cropModeLabel: 'Vertical 9:16 Framing Mode',
+        cropCenter: 'Center Crop (1080x1920)',
+        cropCustomOffset: 'Custom Horizontal Offset',
+        cropBlurBg: 'Blurred Background Fill',
+        cropOffsetLabel: 'Horizontal Crop Offset (-1 Left to +1 Right)',
+        burnSubtitlesLabel: 'Burn Transcript Subtitles (SRT) into Rendered Short',
+        startSecLabel: 'Start (sec)',
+        endSecLabel: 'End (sec)',
+        saveCandidateBtn: 'Save Edits',
+        approveCandidateBtn: 'Approve Candidate',
+        renderVerticalBtn: 'Render 9:16 Vertical Short',
+        rendering: 'Rendering...',
+        previewRenderedTitle: 'Rendered 9:16 Vertical Output',
+        downloadShortBtn: 'Download MP4',
+        noAutoPublishNote: 'Rendered Shorts are stored privately in your workspace media library and never published to YouTube automatically.',
+        reasonsTitle: 'Discovery Grounding Reasons',
+        excerptTitle: 'Transcript Excerpt',
       },
     },
   },
@@ -2197,6 +2411,113 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           SYNC_ERROR: 'خطأ مزامنة',
           NOT_FOUND: 'غير موجود',
         },
+      },
+    },
+    phase5: {
+      media: {
+        heading: 'معالجة الفيديو ومكتبة الوسائط',
+        subheading: 'ارفع ملفات الفيديو والصوت المحلية، افحص بيانات FFprobe الحقيقية، وشغّل مهام التحويل واستخراج الصوت واللقطات المصغرة عبر عامل FFmpeg المعزول.',
+        tabLibrary: 'مكتبة الوسائط',
+        tabJobs: 'مراقبة مهام المعالجة',
+        uploadTitle: 'رفع ملف وسائط محلي',
+        uploadDropHint: 'اختر ملف فيديو أو صوت (MP4, MOV, WebM, MKV, MP3, WAV) للرفع المباشر إلى مساحة التخزين المستمرة.',
+        uploadFormatsHint: 'يتم التحقق من التوقيع الثنائي و FFprobe على الخادم. لا يُمس الملف الأصلي أبداً.',
+        assetTitleLabel: 'عنوان الملف (اختياري)',
+        assetTitlePlaceholder: 'مثال: الحلقة 14 النسخة الأصلية',
+        linkVideoLabel: 'ربط بفيديو يوتيوب متزامن (اختياري)',
+        noLinkedVideo: 'ملف وسائط محلي مستقل',
+        uploadBtn: 'رفع ملف الوسائط',
+        uploading: 'جارٍ الرفع...',
+        searchPlaceholder: 'ابحث في ملفات الوسائط بالعنوان أو اسم الملف...',
+        noAssetsTitle: 'لا توجد ملفات وسائط مرفوعة بعد',
+        noAssetsBody: 'ارفع فيديو أو ملف صوت محلي أعلاه لفحص البيانات الفنية، توليد نسخ الويب، استخراج الصوت، أو تصدير مقاطع Shorts عمودية.',
+        previewTitle: 'معاينة الوسائط المحمية',
+        metadataTitle: 'بيانات FFprobe الفنية',
+        profilesTitle: 'ملفات المعالجة الجاهزة',
+        derivativesTitle: 'المخرجات المشتقة',
+        jobsTitle: 'مهام المعالجة',
+        runProfileBtn: 'تشغيل المعالجة',
+        runningJob: 'جارٍ الجدولة...',
+        retryJob: 'إعادة المحاولة',
+        cancelJob: 'إلغاء',
+        deleteAsset: 'حذف الأصل',
+        deleteConfirm: 'هل تريد حذف ملف الوسائط هذا نهائياً من التخزين؟',
+        downloadFile: 'تحميل',
+        noDerivatives: 'لم يتم توليد مخرجات مشتقة لهذا الملف بعد.',
+        noJobs: 'لا توجد مهام معالجة مسجلة بعد.',
+        runtimeAvailable: 'FFmpeg و FFprobe جاهزان',
+        runtimeUnavailable: 'يتطلب تشغيل حاوية عامل الوسائط (worker-media)',
+        sourcePreservedNote: 'تُحفظ الملفات الأصلية دون تعديل؛ كل عملية معالجة تنتج ملفاً مشتقاً مرتبطاً بالأصل.',
+        duration: 'المدة',
+        resolution: 'الدقة',
+        codecs: 'الترميز',
+        fileSize: 'الحجم',
+        compatibility: 'التوافق',
+        openChapters: 'الفصول',
+        openShorts: 'Shorts',
+      },
+      chapters: {
+        heading: 'مولّد الفصول الزمنية',
+        subheading: 'ارفع تفريغاً نصياً (SRT أو WebVTT أو نص بزمن)، ولّد فصول يوتيوب بالذكاء الاصطناعي، تحقق من القواعد الرسمية، اعتمدها وصدّرها.',
+        selectTargetLabel: 'الفيديو أو ملف الوسائط المستهدف',
+        noTargetsHint: 'ارفع فيديو محلياً من معالجة الفيديو أو زامن فيديو يوتيوب أولاً.',
+        transcriptTitle: 'مصدر التفريغ النصي الزمني',
+        transcriptEmpty: 'لا يوجد تفريغ نصي محفوظ لهذا الفيديو بعد. الصق SRT أو WebVTT أو سطوراً تبدأ بـ MM:SS أدناه.',
+        transcriptPlaceholder: '00:00 مقدمة ونظرة عامة\n00:45 شرح البنية الهندسية\n02:10 نتائج الاختبار العملي...',
+        uploadTranscriptFile: 'تحميل ملف .srt / .vtt / .txt',
+        saveTranscriptBtn: 'حفظ التفريغ النصي',
+        savingTranscript: 'جارٍ الحفظ...',
+        sttUnavailableTitle: 'التفريغ الصوتي التلقائي غير مُعدّ',
+        generateBtn: 'توليد الفصول بالذكاء الاصطناعي',
+        generating: 'جارٍ توليد الفصول...',
+        editorTitle: 'محرر الفصول التفاعلي',
+        addChapter: 'إضافة فصل',
+        saveDraftBtn: 'حفظ المسودة',
+        validateBtn: 'التحقق من قواعد يوتيوب',
+        approveBtn: 'اعتماد الفصول',
+        exportCopyBtn: 'نسخ فصول يوتيوب',
+        copiedExport: 'تم النسخ!',
+        validationPassed: 'تم اجتياز جميع قواعد فصول يوتيوب (البداية 00:00، 3 فصول على الأقل، فاصل 10 ثوانٍ).',
+        validationFailed: 'يوجد مخالفات لقواعد فصول يوتيوب يجب إصلاحها قبل الاعتماد.',
+        reapprovalWarning: 'تم تعديل الفصول المعتمدة — يتطلب الأمر إعادة اعتماد صريحة قبل الاستخدام.',
+        approvalNote: 'الاعتماد يجهّز الفصول للتصدير وسير عمل النشر؛ المنصة لا تعدّل وصف فيديوهات يوتيوب تلقائياً.',
+        draftHistoryTitle: 'إصدارات المسودات المحفوظة',
+        noDraftYet: 'احفظ تفريغاً نصياً مؤقتاً ثم اضغط «توليد الفصول بالذكاء الاصطناعي» لإنشاء أول مسودة.',
+        colTime: 'البداية (ثانية)',
+        colTitle: 'عنوان الفصل',
+        colDescription: 'ملاحظات',
+      },
+      shorts: {
+        heading: 'اكتشاف مقاطع Shorts والتصدير العمودي',
+        subheading: 'اكتشف مرشحات المقاطع القصيرة المستندة للتفريغ النصي والفصول وبيانات الاحتفاظ الحقيقية، ثم صدّر مقاطع عمودية 9:16 عبر FFmpeg.',
+        selectTargetLabel: 'الفيديو أو ملف الوسائط المستهدف',
+        discoverBtn: 'اكتشاف مرشحات Shorts',
+        discovering: 'جارٍ اكتشاف المقاطع...',
+        noCandidatesTitle: 'لا توجد مرشحات Shorts مكتشفة بعد',
+        noCandidatesBody: 'احفظ تفريغاً نصياً زمنياً لهذا الفيديو في مولّد الفصول ثم شغّل اكتشاف المقاطع القصيرة.',
+        measuredSignalsTitle: 'الإشارات المقاسة (بيانات حقيقية)',
+        aiAssessmentTitle: 'التقييم التحريري بالذكاء الاصطناعي (استشاري)',
+        retentionAvailable: 'بيانات احتفاظ يوتيوب الحقيقية متوفرة',
+        retentionUnavailable: 'بيانات الاحتفاظ غير متوفرة (غير مُختلقة)',
+        localMediaReady: 'ملف الفيديو المحلي جاهز للتصدير العمودي 9:16',
+        localMediaMissing: 'لا يوجد ملف فيديو محلي — ارفع الفيديو في معالجة الفيديو لتفعيل التصدير',
+        cropModeLabel: 'وضع التأطير العمودي 9:16',
+        cropCenter: 'قص مركزي (1080x1920)',
+        cropCustomOffset: 'إزاحة أفقية مخصصة',
+        cropBlurBg: 'خلفية ضبابية (Blur Fill)',
+        cropOffsetLabel: 'الإزاحة الأفقية (-1 يسار إلى +1 يمين)',
+        burnSubtitlesLabel: 'دمج ترجمة التفريغ النصي (SRT) على المقطع العمودي',
+        startSecLabel: 'البداية (ثانية)',
+        endSecLabel: 'النهاية (ثانية)',
+        saveCandidateBtn: 'حفظ التعديلات',
+        approveCandidateBtn: 'اعتماد المرشّح',
+        renderVerticalBtn: 'تصدير مقطع عمودي 9:16',
+        rendering: 'جارٍ التصدير...',
+        previewRenderedTitle: 'معاينة المقطع العمودي 9:16 المُصدّر',
+        downloadShortBtn: 'تحميل MP4',
+        noAutoPublishNote: 'تُحفظ مقاطع Shorts المُصدّرة داخل مكتبة الوسائط الخاصة بك ولا تُنشر على يوتيوب تلقائياً أبداً.',
+        reasonsTitle: 'مبررات الاكتشاف المستندة للنص',
+        excerptTitle: 'مقتطف التفريغ النصي',
       },
     },
   },

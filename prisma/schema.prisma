@@ -216,6 +216,62 @@ enum CompetitorTrackingStatus {
   NOT_FOUND
 }
 
+enum MediaAssetStatus {
+  UPLOADING
+  UPLOADED
+  QUEUED
+  PROBING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum MediaAssetKind {
+  SOURCE
+  DERIVATIVE
+  THUMBNAIL
+  AUDIO
+  SUBTITLE
+}
+
+enum MediaProcessingProfileCode {
+  ORIGINAL
+  WEB_1080P
+  WEB_720P
+  SHORTS_VERTICAL
+  AUDIO_ONLY
+  THUMBNAIL_FRAME
+}
+
+enum TranscriptSourceType {
+  USER_UPLOADED
+  LOCAL_MEDIA_GENERATED
+  YOUTUBE_IMPORTED
+}
+
+enum ChapterDraftStatus {
+  DRAFT
+  APPROVED
+  NEEDS_REAPPROVAL
+  ARCHIVED
+}
+
+enum ShortsCandidateStatus {
+  DISCOVERED
+  APPROVED
+  REJECTED
+  RENDERING
+  RENDERED
+  FAILED
+}
+
+enum ShortsCropMode {
+  CENTER
+  CUSTOM_OFFSET
+  BLUR_BACKGROUND
+}
+
 model User {
   id              String            @id @default(uuid())
   email           String            @unique
@@ -276,6 +332,12 @@ model Workspace {
   competitorSnapshots            CompetitorSnapshot[]
   competitorVideos               CompetitorVideo[]
   competitorSyncRuns             CompetitorSyncRun[]
+  processingJobs                 ProcessingJob[]
+  videoTranscripts               VideoTranscript[]
+  videoChapterDrafts             VideoChapterDraft[]
+  shortsDiscoveryJobs            ShortsDiscoveryJob[]
+  shortsCandidates               ShortsCandidate[]
+  shortsRenderJobs               ShortsRenderJob[]
 }
 
 model WorkspaceMember {
@@ -509,6 +571,11 @@ model YouTubeVideo {
   contentDrafts      ContentDraft[]
   retentionReports   YouTubeVideoRetentionReport[]
   commentAnalyses    YouTubeCommentAnalysis[]
+  mediaAssets        MediaAsset[]
+  transcripts        VideoTranscript[]
+  chapterDrafts      VideoChapterDraft[]
+  shortsDiscovery    ShortsDiscoveryJob[]
+  shortsCandidates   ShortsCandidate[]
 
   @@unique([workspaceId, youtubeVideoId])
   @@index([workspaceId, channelId, publishedAt(sort: Desc)])
@@ -673,37 +740,86 @@ model ContentProject {
 }
 
 model MediaAsset {
-  id             String          @id @default(uuid())
-  workspaceId    String
-  storageKey     String          @unique
-  mimeType       String
-  sha256Checksum String
-  sizeBytes      BigInt
-  durationSec    Float?
-  width          Int?
-  height         Int?
-  createdAt      DateTime        @default(now())
+  id                  String                      @id @default(uuid())
+  workspaceId         String
+  youtubeVideoId      String?
+  parentAssetId       String?
+  title               String                      @default("Untitled Media")
+  originalFileName    String?
+  assetKind           MediaAssetKind              @default(SOURCE)
+  profileCode         MediaProcessingProfileCode?
+  status              MediaAssetStatus            @default(UPLOADED)
+  storageKey          String                      @unique
+  mimeType            String
+  sha256Checksum      String
+  sizeBytes           BigInt
+  durationSec         Float?
+  width               Int?
+  height              Int?
+  aspectRatio         String?
+  frameRate           Float?
+  videoCodec          String?
+  audioCodec          String?
+  containerFormat     String?
+  hasAudioStream      Boolean                     @default(false)
+  hasVideoStream      Boolean                     @default(false)
+  compatibilityStatus String?
+  compatibilityNotes  String?
+  metadataJson        Json?
+  probedAt            DateTime?
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @default(now()) @updatedAt
 
-  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  jobs           ProcessingJob[]
+  workspace           Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  youtubeVideo        YouTubeVideo?               @relation(fields: [youtubeVideoId], references: [id], onDelete: SetNull)
+  parentAsset         MediaAsset?                 @relation("MediaAssetDerivatives", fields: [parentAssetId], references: [id], onDelete: SetNull)
+  derivatives         MediaAsset[]                @relation("MediaAssetDerivatives")
+  jobs                ProcessingJob[]             @relation("SourceAssetJobs")
+  producedByJobs      ProcessingJob[]             @relation("OutputAssetJobs")
+  transcripts         VideoTranscript[]
+  chapterDrafts       VideoChapterDraft[]
+  shortsDiscoveryJobs ShortsDiscoveryJob[]
+  shortsSources       ShortsCandidate[]           @relation("ShortsSourceAsset")
+  shortsOutputs       ShortsCandidate[]           @relation("ShortsOutputAsset")
+  shortsRenderOutputs ShortsRenderJob[]           @relation("ShortsRenderOutputAsset")
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([workspaceId, parentAssetId])
+  @@index([workspaceId, youtubeVideoId])
+  @@index([workspaceId, assetKind, status])
 }
 
 model ProcessingJob {
-  id           String     @id @default(uuid())
-  mediaAssetId String
-  queueName    String
-  bullmqJobId  String?
-  jobType      String
-  status       JobStatus  @default(QUEUED)
-  attemptCount Int        @default(0)
-  maxAttempts  Int        @default(3)
-  progressPct  Int        @default(0)
-  errorCode    String?
-  errorMessage String?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id              String                      @id @default(uuid())
+  workspaceId     String?
+  mediaAssetId    String
+  outputAssetId   String?
+  queueName       String
+  bullmqJobId     String?
+  dedupeKey       String?
+  jobType         String
+  profileCode     MediaProcessingProfileCode?
+  status          JobStatus                   @default(QUEUED)
+  attemptCount    Int                         @default(0)
+  maxAttempts     Int                         @default(3)
+  progressPct     Int                         @default(0)
+  inputParamsJson Json?
+  errorCode       String?
+  errorMessage    String?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
 
-  mediaAsset   MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  workspace       Workspace?                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  mediaAsset      MediaAsset                  @relation("SourceAssetJobs", fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  outputAsset     MediaAsset?                 @relation("OutputAssetJobs", fields: [outputAssetId], references: [id], onDelete: SetNull)
+  shortsRenders   ShortsRenderJob[]
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([mediaAssetId, createdAt(sort: Desc)])
+  @@index([dedupeKey, status])
 }
 
 model PublishRequest {
@@ -1101,5 +1217,196 @@ model CompetitorSyncRun {
   @@index([workspaceId, competitorId, createdAt(sort: Desc)])
   @@index([competitorId, status])
 }
+
+// ==============================================================================
+// Phase 5 — Transcripts, Chapters Generator & Shorts Discovery
+// ==============================================================================
+
+model VideoTranscript {
+  id               String               @id @default(uuid())
+  workspaceId      String
+  youtubeVideoId   String?
+  mediaAssetId     String?
+  sourceType       TranscriptSourceType @default(USER_UPLOADED)
+  language         String               @default("en")
+  fullText         String
+  durationSec      Float?
+  segmentCount     Int                  @default(0)
+  createdByUserId  String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  workspace        Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  youtubeVideo     YouTubeVideo?        @relation(fields: [youtubeVideoId], references: [id], onDelete: SetNull)
+  mediaAsset       MediaAsset?          @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  segments         TranscriptSegment[]
+  chapterDrafts    VideoChapterDraft[]
+  shortsJobs       ShortsDiscoveryJob[]
+
+  @@index([workspaceId, youtubeVideoId, createdAt(sort: Desc)])
+  @@index([workspaceId, mediaAssetId, createdAt(sort: Desc)])
+}
+
+model TranscriptSegment {
+  id           String          @id @default(uuid())
+  transcriptId String
+  position     Int
+  startSec     Float
+  endSec       Float
+  text         String
+  speaker      String?
+
+  transcript   VideoTranscript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+
+  @@unique([transcriptId, position])
+  @@index([transcriptId, startSec])
+}
+
+model VideoChapterDraft {
+  id                 String             @id @default(uuid())
+  workspaceId        String
+  youtubeVideoId     String?
+  mediaAssetId       String?
+  transcriptId       String?
+  title              String             @default("Chapters Draft")
+  language           String             @default("en")
+  version            Int                @default(1)
+  status             ChapterDraftStatus @default(DRAFT)
+  videoDurationSec   Float?
+  contentDigest      String
+  approvedAt         DateTime?
+  approvedByUserId   String?
+  approvedDigest     String?
+  invalidationReason String?
+  validationJson     Json?
+  aiGenerationRunId  String?
+  createdByUserId    String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  workspace          Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  youtubeVideo       YouTubeVideo?      @relation(fields: [youtubeVideoId], references: [id], onDelete: SetNull)
+  mediaAsset         MediaAsset?        @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  transcript         VideoTranscript?   @relation(fields: [transcriptId], references: [id], onDelete: SetNull)
+  items              VideoChapterItem[]
+
+  @@index([workspaceId, youtubeVideoId, updatedAt(sort: Desc)])
+  @@index([workspaceId, mediaAssetId, updatedAt(sort: Desc)])
+  @@index([workspaceId, status])
+}
+
+model VideoChapterItem {
+  id          String            @id @default(uuid())
+  draftId     String
+  position    Int
+  startSec    Int
+  title       String
+  description String?
+  confidence  Float?
+  sourceRef   String?
+
+  draft       VideoChapterDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@unique([draftId, position])
+  @@index([draftId, startSec])
+}
+
+model ShortsDiscoveryJob {
+  id                String            @id @default(uuid())
+  workspaceId       String
+  youtubeVideoId    String?
+  mediaAssetId      String?
+  transcriptId      String?
+  dedupeKey         String?
+  status            JobStatus         @default(QUEUED)
+  candidateCount    Int               @default(0)
+  signalsUsedJson   Json?
+  aiGenerationRunId String?
+  errorCode         String?
+  errorMessageSafe  String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  youtubeVideo      YouTubeVideo?     @relation(fields: [youtubeVideoId], references: [id], onDelete: SetNull)
+  mediaAsset        MediaAsset?       @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  transcript        VideoTranscript?  @relation(fields: [transcriptId], references: [id], onDelete: SetNull)
+  candidates        ShortsCandidate[]
+
+  @@index([workspaceId, youtubeVideoId, createdAt(sort: Desc)])
+  @@index([workspaceId, mediaAssetId, createdAt(sort: Desc)])
+  @@index([dedupeKey, status])
+}
+
+model ShortsCandidate {
+  id                   String                @id @default(uuid())
+  workspaceId          String
+  discoveryJobId       String?
+  youtubeVideoId       String?
+  sourceAssetId        String?
+  outputAssetId        String?
+  startSec             Float
+  endSec               Float
+  durationSec          Float
+  title                String
+  explanation          String                @default("")
+  transcriptExcerpt    String                @default("")
+  discoveryReasonsJson Json?
+  measuredSignalsJson  Json?
+  aiScore              Float?
+  scoreBreakdownJson   Json?
+  aspectRatio          String                @default("9:16")
+  cropMode             ShortsCropMode        @default(CENTER)
+  cropOffsetX          Float                 @default(0)
+  burnSubtitles        Boolean               @default(false)
+  status               ShortsCandidateStatus @default(DISCOVERED)
+  version              Int                   @default(1)
+  approvedAt           DateTime?
+  approvedByUserId     String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  workspace            Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  discoveryJob         ShortsDiscoveryJob?   @relation(fields: [discoveryJobId], references: [id], onDelete: SetNull)
+  youtubeVideo         YouTubeVideo?         @relation(fields: [youtubeVideoId], references: [id], onDelete: SetNull)
+  sourceAsset          MediaAsset?           @relation("ShortsSourceAsset", fields: [sourceAssetId], references: [id], onDelete: SetNull)
+  outputAsset          MediaAsset?           @relation("ShortsOutputAsset", fields: [outputAssetId], references: [id], onDelete: SetNull)
+  renderJobs           ShortsRenderJob[]
+
+  @@index([workspaceId, youtubeVideoId, createdAt(sort: Desc)])
+  @@index([workspaceId, sourceAssetId, createdAt(sort: Desc)])
+  @@index([workspaceId, status])
+}
+
+model ShortsRenderJob {
+  id               String                     @id @default(uuid())
+  workspaceId      String
+  candidateId      String
+  processingJobId  String?
+  outputAssetId    String?
+  profileCode      MediaProcessingProfileCode @default(SHORTS_VERTICAL)
+  cropMode         ShortsCropMode             @default(CENTER)
+  cropOffsetX      Float                      @default(0)
+  burnSubtitles    Boolean                    @default(false)
+  status           JobStatus                  @default(QUEUED)
+  progressPct      Int                        @default(0)
+  errorCode        String?
+  errorMessageSafe String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  workspace        Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  candidate        ShortsCandidate            @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  processingJob    ProcessingJob?             @relation(fields: [processingJobId], references: [id], onDelete: SetNull)
+  outputAsset      MediaAsset?                @relation("ShortsRenderOutputAsset", fields: [outputAssetId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, candidateId, createdAt(sort: Desc)])
+  @@index([candidateId, status])
+}
+
 
 

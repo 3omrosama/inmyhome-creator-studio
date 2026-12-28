@@ -49,14 +49,14 @@ describe('Phase 4 — Frontend Routes, Bilingual i18n & Module Registry Integrit
     );
   });
 
-  it('marks Audience Retention and Competitor Intelligence as implemented (14 total implemented modules)', () => {
+  it('marks Audience Retention and Competitor Intelligence as implemented (17 total implemented modules through Phase 5)', () => {
     const retention = MODULE_REGISTRY.find((m) => m.id === 'audience-retention');
     const competitors = MODULE_REGISTRY.find((m) => m.id === 'competitor-intelligence');
     expect(retention?.status).toBe('implemented');
     expect(competitors?.status).toBe('implemented');
 
     const implementedCount = MODULE_REGISTRY.filter((m) => m.status === 'implemented').length;
-    expect(implementedCount).toBe(14);
+    expect(implementedCount).toBe(17);
   });
 
   it('provides complete English and Arabic Phase 4 translations and preserves strict read-only Comments UI', () => {

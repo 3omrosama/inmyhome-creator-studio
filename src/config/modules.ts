@@ -332,18 +332,18 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 13,
     domain: 'production',
     icon: Film,
-    status: 'planned',
+    status: 'implemented',
     phase: 5,
     capabilities: {
       en: [
-        'Isolated Python 3.12 + FFmpeg worker container decoupled from core Node API',
-        'Redis + BullMQ job queues with exponential backoff retries and dead-letter recovery',
-        'Media probing (ffprobe), audio extraction, loudness normalization, and SHA-256 checksums',
+        'Streaming media upload with magic-byte validation, SHA-256 verification, and FFprobe metadata extraction',
+        'Isolated FFmpeg worker via Redis/BullMQ (video-media queue) with reusable profiles and cancellation',
+        'Original source preservation with linked web derivatives, audio extraction, and thumbnail frames',
       ],
       ar: [
-        'حاوية معالجة معزولة بـ Python 3.12 و FFmpeg مفصولة تماماً عن خادم الأعمال',
-        'طوابير مهام Redis + BullMQ مع إعادة محاولة متدرجة وإدارة حالات الفشل',
-        'فحص الوسائط (ffprobe) واستخراج الصوت ومعايرة مستوى الصوت وحساب بصمة SHA-256',
+        'رفع وسائط متدفق مع فحص التوقيع الثنائي وبصمة SHA-256 واستخراج بيانات FFprobe',
+        'حاوية معالجة FFmpeg معزولة عبر Redis/BullMQ مع ملفات معالجة قابلة لإعادة الاستخدام وإلغاء فوري',
+        'حفظ كامل للملف الأصلي مع نسخ مشتقة للويب واستخراج الصوت ولقطات مصغرة',
       ],
     },
     dependencies: {
@@ -351,8 +351,8 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
       ar: ['بيئة Docker Compose ذاتية الاستضافة مع Redis وحاوية worker-media', 'وحدة تخزين وسائط معزولة'],
     },
     externalCredentials: {
-      en: ['REDIS_URL & MEDIA_STORAGE_PATH (or S3-compatible bucket config)'],
-      ar: ['إعداد REDIS_URL و MEDIA_STORAGE_PATH (أو تخزين متوافق مع S3)'],
+      en: ['REDIS_URL & MEDIA_STORAGE_PATH'],
+      ar: ['إعداد REDIS_URL و MEDIA_STORAGE_PATH'],
     },
   },
   {
@@ -360,27 +360,27 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 14,
     domain: 'production',
     icon: Scissors,
-    status: 'planned',
+    status: 'implemented',
     phase: 5,
     capabilities: {
       en: [
-        'Transcript and audio-energy highlight detection for 30–58 second Shorts candidates',
-        'AI scoring of candidate segments with suggested vertical titles',
-        'Automated 9:16 vertical crop rendering via isolated Python/FFmpeg worker',
+        'Transcript, chapter, and verified retention-grounded Shorts candidate discovery',
+        'Strict separation of measured signals vs AI editorial assessment scores',
+        'Interactive clip editor, approval workflow, and FFmpeg 9:16 vertical clip rendering',
       ],
       ar: [
-        'رصد المقاطع البارزة من التفريغ الصوتي لمرشّحات Shorts بمدة 30–58 ثانية',
-        'تقييم المقاطع المقترحة بالذكاء الاصطناعي مع عناوين مناسبة',
-        'تصدير تلقائي بنسبة عرض 9:16 عبر عامل Python/FFmpeg المعزول',
+        'اكتشاف مرشحات Shorts مستند إلى التفريغ النصي والفصول وبيانات الاحتفاظ الحقيقية إن توفرت',
+        'فصل واضح بين الإشارات المقاسة وتقييم الذكاء الاصطناعي التحريري',
+        'محرر توقيتات وقص عمودي 9:16 عبر FFmpeg بعد الموافقة الصريحة',
       ],
     },
     dependencies: {
-      en: ['Phase 5 Video Processing pipeline & Python/FFmpeg worker', 'Phase 1 AI Provider Gateway'],
-      ar: ['خط معالجة الفيديو وعامل Python/FFmpeg من المرحلة الخامسة', 'بوابة الذكاء الاصطناعي'],
+      en: ['Phase 5 Video Processing pipeline & FFmpeg worker', 'Phase 1 AI Provider Gateway'],
+      ar: ['خط معالجة الفيديو وعامل FFmpeg من المرحلة الخامسة', 'بوابة الذكاء الاصطناعي'],
     },
     externalCredentials: {
-      en: ['Redis + Python/FFmpeg media worker + active AI provider key'],
-      ar: ['Redis + عامل Python/FFmpeg + مفتاح مزود ذكاء اصطناعي فعّال'],
+      en: ['Redis + FFmpeg media worker + active AI provider key'],
+      ar: ['Redis + عامل FFmpeg + مفتاح مزود ذكاء اصطناعي فعّال'],
     },
   },
   {
@@ -388,23 +388,23 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 15,
     domain: 'production',
     icon: ListOrdered,
-    status: 'planned',
+    status: 'implemented',
     phase: 5,
     capabilities: {
       en: [
-        'Generate YouTube-compliant timestamped chapters starting at 00:00',
-        'Minimum chapter spacing validation against YouTube guidelines',
-        'One-click insertion into Publishing Workflow release descriptions',
+        'Transcript ingestion (SRT, WebVTT, timestamped text, JSON) and AI chapter generation',
+        'Deterministic YouTube chapter compliance validator (00:00 start, >=3 chapters, >=10s spacing)',
+        'Versioned drafts, explicit approval with auto-invalidation on edits, and plain-text export',
       ],
       ar: [
-        'توليد فصول زمنية متوافقة مع يوتيوب تبدأ من 00:00',
-        'التحقق التلقائي من الحد الأدنى لمدة الفصول وفق قواعد يوتيوب',
-        'إدراج مباشر في وصف مرشّح النشر ضمن سير عمل النشر',
+        'استيراد التفريغ النصي (SRT و WebVTT ونص بزمن) وتوليد الفصول بالذكاء الاصطناعي',
+        'تحقق آلي صارم من قواعد فصول يوتيوب (البداية 00:00 و 3 فصول على الأقل وبفاصل 10 ثوانٍ)',
+        'مسودات بإصدارات وموافقة صريحة تُبطل تلقائياً عند التعديل مع تصدير نصي مباشر',
       ],
     },
     dependencies: {
-      en: ['Phase 5 audio transcription or uploaded transcript', 'Phase 1 AI Provider Gateway'],
-      ar: ['التفريغ النصي من المرحلة الخامسة', 'بوابة الذكاء الاصطناعي'],
+      en: ['Timestamped transcript upload or saved transcript', 'Phase 1 AI Provider Gateway'],
+      ar: ['تفريغ نصي مؤقت زمنياً', 'بوابة الذكاء الاصطناعي'],
     },
     externalCredentials: {
       en: ['Active server-side AI provider key'],

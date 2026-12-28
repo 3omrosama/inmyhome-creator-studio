@@ -46,3 +46,31 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD wget -qO- http://127.0.0.1:3000/api/v1/health/ready || exit 1
 
 ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
+
+# ==============================================================================
+# Isolated Phase 5 Media Processing Worker (FFmpeg + FFprobe + BullMQ video-media)
+# ==============================================================================
+FROM node:22-bookworm-slim AS worker-media
+WORKDIR /app
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+ENV NODE_ENV=production
+
+RUN groupadd --system nds \
+  && useradd --system --gid nds --home-dir /app --shell /usr/sbin/nologin nds
+
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/server ./server
+COPY --from=builder /app/prisma ./prisma
+
+RUN mkdir -p /data/media \
+  && chown -R nds:nds /data/media /app
+
+USER nds
+
+ENTRYPOINT ["npx", "tsx", "server/media/worker-entrypoint.ts"]
+

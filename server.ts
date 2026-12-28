@@ -7,6 +7,7 @@ import { createApiApp } from './server/app.ts';
 import { getRuntimeConfig, validateProductionEnvironment } from './server/config/env.ts';
 import { disconnectDatabase, waitForDatabaseReady } from './server/db/prisma.ts';
 import { checkRedisHealth, disconnectRedis } from './server/redis/client.ts';
+import { startVideoMediaWorker, stopVideoMediaWorker } from './server/media/worker.ts';
 import { workspaceRepository } from './server/repositories/workspace.repository.ts';
 import { startYouTubeSyncWorker, stopYouTubeSyncWorker } from './server/youtube/worker.ts';
 
@@ -61,6 +62,14 @@ async function startServer() {
     if (aiWorker) {
       console.log('[AiBatchWorker] BullMQ worker started (queue=ai-batch, concurrency=2).');
     }
+    if (cfg.mediaWorkersEnabled) {
+      const mediaWorker = startVideoMediaWorker();
+      if (mediaWorker) {
+        console.log(
+          `[VideoMediaWorker] BullMQ worker started (queue=video-media, concurrency=${cfg.ffmpegConcurrency}).`,
+        );
+      }
+    }
   } else if (redisHealth.configured) {
     console.warn(`[Redis] Configured but unreachable during startup: ${redisHealth.error}`);
   }
@@ -96,7 +105,11 @@ async function startServer() {
     shuttingDown = true;
     console.log(`[Shutdown] Received ${signal}. Closing server connections cleanly...`);
     server.close(async () => {
-      await Promise.allSettled([stopYouTubeSyncWorker(), stopAiBatchWorker()]);
+      await Promise.allSettled([
+        stopYouTubeSyncWorker(),
+        stopAiBatchWorker(),
+        stopVideoMediaWorker(),
+      ]);
       await Promise.allSettled([disconnectRedis(), disconnectDatabase()]);
       console.log('[Shutdown] Workers, PostgreSQL, and Redis connections closed. Exiting.');
       process.exit(0);

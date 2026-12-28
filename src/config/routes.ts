@@ -41,6 +41,11 @@ const EXTRA_ALIASES: Record<string, ModuleId> = {
   '/analytics/videos': 'channel-analytics',
   '/comments': 'comments-intelligence',
   '/settings': 'application-settings',
+  // Phase 5 aliases
+  '/media': 'video-processing',
+  '/media/processing': 'video-processing',
+  '/studio/chapters': 'chapters-generator',
+  '/studio/shorts': 'shorts-discovery',
 };
 
 export function normalizePathname(pathname: string): string {
@@ -83,6 +88,26 @@ export function resolveModuleFromPath(pathname: string): ModuleId {
     return 'competitor-intelligence';
   }
 
+  // Nested Phase 5 routes
+  if (
+    normalized.startsWith('/media/assets/') ||
+    normalized.startsWith('/production/video-processing/')
+  ) {
+    return 'video-processing';
+  }
+  if (
+    normalized.startsWith('/studio/chapters/') ||
+    normalized.startsWith('/production/chapters/')
+  ) {
+    return 'chapters-generator';
+  }
+  if (
+    normalized.startsWith('/studio/shorts/') ||
+    normalized.startsWith('/production/shorts/')
+  ) {
+    return 'shorts-discovery';
+  }
+
   return 'dashboard';
 }
 
@@ -110,3 +135,25 @@ export function resolveAnalyticsSubViewFromPath(pathname: string): {
   }
   return { subView: 'overview', videoId: null };
 }
+
+export function resolvePhase5TargetFromPath(pathname: string): {
+  mediaAssetId: string | null;
+  mediaTab: 'library' | 'jobs';
+  chaptersVideoId: string | null;
+  shortsVideoId: string | null;
+} {
+  const normalized = normalizePathname(pathname);
+  const mediaAssetId =
+    extractNestedIdFromPath(normalized, '/media/assets') ||
+    extractNestedIdFromPath(normalized, '/production/video-processing');
+  const mediaTab: 'library' | 'jobs' =
+    normalized === '/media/processing' ? 'jobs' : 'library';
+  const chaptersVideoId =
+    extractNestedIdFromPath(normalized, '/studio/chapters') ||
+    extractNestedIdFromPath(normalized, '/production/chapters');
+  const shortsVideoId =
+    extractNestedIdFromPath(normalized, '/studio/shorts') ||
+    extractNestedIdFromPath(normalized, '/production/shorts');
+  return { mediaAssetId, mediaTab, chaptersVideoId, shortsVideoId };
+}
+

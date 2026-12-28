@@ -43,6 +43,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: runner
     restart: unless-stopped
     ports:
       - "${APP_PORT:-3000}:3000"
@@ -54,6 +55,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-nds_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nds_creator_studio}?schema=public
       REDIS_URL: redis://redis:6379
       MEDIA_STORAGE_PATH: /data/media
+      MEDIA_MAX_UPLOAD_MB: ${MEDIA_MAX_UPLOAD_MB:-512}
+      MEDIA_WORKERS_ENABLED: "false"
       RUN_MIGRATIONS_ON_START: ${RUN_MIGRATIONS_ON_START:-true}
     volumes:
       - media_storage:/data/media
@@ -72,25 +75,36 @@ services:
     networks:
       - nds_internal
 
-  # Phase 5: Isolated Python + FFmpeg Media Processing Worker (Profile-gated until Phase 5)
+  # Phase 5: Isolated FFmpeg + FFprobe Media Processing Worker (BullMQ video-media queue)
   worker-media:
-    profiles: ["media-worker"]
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker-media
     restart: unless-stopped
     read_only: true
     tmpfs:
       - /tmp
     cpus: "2.0"
     mem_limit: 2g
+    env_file:
+      - .env
     environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nds_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nds_creator_studio}?schema=public
       REDIS_URL: redis://redis:6379
       MEDIA_STORAGE_PATH: /data/media
       FFMPEG_CONCURRENCY: ${FFMPEG_CONCURRENCY:-2}
+      FFMPEG_JOB_TIMEOUT_MS: ${FFMPEG_JOB_TIMEOUT_MS:-600000}
+      MEDIA_MAX_UPLOAD_MB: ${MEDIA_MAX_UPLOAD_MB:-512}
     volumes:
       - media_storage:/data/media
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
+    stop_grace_period: 30s
     networks:
       - nds_internal
 

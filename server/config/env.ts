@@ -9,6 +9,10 @@ export interface RuntimeConfig {
   cookieSameSite: 'strict' | 'lax' | 'none';
   sessionTtlHours: number;
   mediaStoragePath: string;
+  mediaMaxUploadBytes: number;
+  ffmpegConcurrency: number;
+  ffmpegJobTimeoutMs: number;
+  mediaWorkersEnabled: boolean;
   youtubeClientId: string | null;
   youtubeClientSecret: string | null;
   youtubeRedirectUri: string | null;
@@ -34,6 +38,7 @@ export function isEncryptionKeyStrong(raw: string | undefined): boolean {
 
 export function getRuntimeConfig(): RuntimeConfig {
   const nodeEnv = process.env.NODE_ENV || 'development';
+  const isTest = nodeEnv === 'test' || Boolean(process.env.VITEST);
   const isProduction = nodeEnv === 'production';
   const port = Number(process.env.PORT) || 3000;
   const databaseUrl = process.env.DATABASE_URL?.trim() || null;
@@ -68,7 +73,30 @@ export function getRuntimeConfig(): RuntimeConfig {
   const youtubeWorkersEnabled =
     process.env.YOUTUBE_WORKERS_ENABLED !== undefined
       ? process.env.YOUTUBE_WORKERS_ENABLED.toLowerCase() === 'true'
-      : nodeEnv !== 'test';
+      : !isTest;
+
+  const parsedFfmpegConcurrency = Number(process.env.FFMPEG_CONCURRENCY);
+  const ffmpegConcurrency =
+    Number.isInteger(parsedFfmpegConcurrency) && parsedFfmpegConcurrency >= 1 && parsedFfmpegConcurrency <= 8
+      ? parsedFfmpegConcurrency
+      : 2;
+
+  const parsedMaxUploadMb = Number(process.env.MEDIA_MAX_UPLOAD_MB);
+  const mediaMaxUploadBytes =
+    Number.isFinite(parsedMaxUploadMb) && parsedMaxUploadMb >= 1 && parsedMaxUploadMb <= 4096
+      ? Math.floor(parsedMaxUploadMb * 1024 * 1024)
+      : 512 * 1024 * 1024;
+
+  const parsedTimeoutMs = Number(process.env.FFMPEG_JOB_TIMEOUT_MS);
+  const ffmpegJobTimeoutMs =
+    Number.isFinite(parsedTimeoutMs) && parsedTimeoutMs >= 5_000 && parsedTimeoutMs <= 3_600_000
+      ? Math.floor(parsedTimeoutMs)
+      : 600_000;
+
+  const mediaWorkersEnabled =
+    process.env.MEDIA_WORKERS_ENABLED !== undefined
+      ? process.env.MEDIA_WORKERS_ENABLED.toLowerCase() === 'true'
+      : !isProduction && !isTest;
 
   return {
     nodeEnv,
@@ -80,7 +108,11 @@ export function getRuntimeConfig(): RuntimeConfig {
     cookieSecure,
     cookieSameSite,
     sessionTtlHours,
-    mediaStoragePath: process.env.MEDIA_STORAGE_PATH?.trim() || '/data/media',
+    mediaStoragePath: process.env.MEDIA_STORAGE_PATH?.trim() || (isProduction ? '/data/media' : '/tmp/nds-media'),
+    mediaMaxUploadBytes,
+    ffmpegConcurrency,
+    ffmpegJobTimeoutMs,
+    mediaWorkersEnabled,
     youtubeClientId: process.env.YOUTUBE_CLIENT_ID?.trim() || null,
     youtubeClientSecret: process.env.YOUTUBE_CLIENT_SECRET?.trim() || null,
     youtubeRedirectUri: process.env.YOUTUBE_REDIRECT_URI?.trim() || null,

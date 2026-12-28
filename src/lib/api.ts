@@ -92,3 +92,70 @@ export async function apiRequest<T>(
 
   return payload.data as T;
 }
+
+/**
+ * Streams a multipart file upload using XMLHttpRequest so the UI displays real byte-upload progress.
+ * Sends credentials cookies, CSRF header, and in-memory Bearer token identically to apiRequest.
+ */
+export function uploadFileWithProgress<T>(
+  url: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.withCredentials = true;
+
+    if (activeSessionToken) {
+      xhr.setRequestHeader('Authorization', `Bearer ${activeSessionToken}`);
+    }
+    const csrf = readCookie('nds_csrf') || activeCsrfToken;
+    if (csrf) {
+      xhr.setRequestHeader('X-CSRF-Token', csrf);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        onProgress?.(pct);
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError('Network error during file upload.', 0, 'UPLOAD_NETWORK_ERROR'));
+    };
+
+    xhr.onabort = () => {
+      reject(new ApiError('Upload was cancelled.', 0, 'UPLOAD_ABORTED'));
+    };
+
+    xhr.onload = () => {
+      let parsed: { data?: T; error?: { code?: string; message?: string } } = {};
+      try {
+        parsed = JSON.parse(xhr.responseText || '{}') as {
+          data?: T;
+          error?: { code?: string; message?: string };
+        };
+      } catch {
+        // Non-JSON response
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve(parsed.data as T);
+      } else {
+        reject(
+          new ApiError(
+            parsed.error?.message || `Upload failed with HTTP ${xhr.status}`,
+            xhr.status,
+            parsed.error?.code || 'UPLOAD_FAILED',
+          ),
+        );
+      }
+    };
+
+    xhr.send(formData);
+  });
+}
+

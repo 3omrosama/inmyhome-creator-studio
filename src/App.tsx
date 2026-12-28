@@ -7,6 +7,7 @@ import {
   getPathForModule,
   resolveAnalyticsSubViewFromPath,
   resolveModuleFromPath,
+  resolvePhase5TargetFromPath,
   type AnalyticsSubView,
 } from './config/routes';
 import { TRANSLATIONS } from './i18n/translations';
@@ -24,6 +25,7 @@ import { AiProviderSettingsView } from './views/AiProviderSettingsView';
 import { ApplicationSettingsView } from './views/ApplicationSettingsView';
 import { AudienceRetentionView } from './views/AudienceRetentionView';
 import { ChannelAnalyticsView } from './views/ChannelAnalyticsView';
+import { ChaptersGeneratorView } from './views/ChaptersGeneratorView';
 import { CommentsView } from './views/CommentsView';
 import { CompetitorIntelligenceView } from './views/CompetitorIntelligenceView';
 import { DashboardView } from './views/DashboardView';
@@ -32,7 +34,9 @@ import { HookLabView } from './views/HookLabView';
 import { PlannedModuleView } from './views/PlannedModuleView';
 import { ScriptWriterView } from './views/ScriptWriterView';
 import { SeoStudioView } from './views/SeoStudioView';
+import { ShortsDiscoveryView } from './views/ShortsDiscoveryView';
 import { TitleThumbnailLabView } from './views/TitleThumbnailLabView';
+import { VideoProcessingView } from './views/VideoProcessingView';
 import { YouTubeWorkspaceView } from './views/YouTubeWorkspaceView';
 
 const UI_THEME_PREF_KEY = 'nds_ui_theme';
@@ -111,11 +115,23 @@ export default function App() {
   const [focusedChannelId, setFocusedChannelId] = useState<string | undefined>(undefined);
   const [focusedDraftId, setFocusedDraftId] = useState<string | null>(readInitialDraftId);
   const initialAnalytics = readInitialAnalyticsState();
+  const initialPhase5 = resolvePhase5TargetFromPath(
+    typeof window !== 'undefined' ? window.location.pathname : '/',
+  );
   const [analyticsSubView, setAnalyticsSubView] = useState<AnalyticsSubView>(
     initialAnalytics.subView,
   );
   const [focusedVideoId, setFocusedVideoId] = useState<string | null>(
-    initialAnalytics.videoId ?? readInitialRetentionVideoId(),
+    initialAnalytics.videoId ??
+      readInitialRetentionVideoId() ??
+      initialPhase5.chaptersVideoId ??
+      initialPhase5.shortsVideoId,
+  );
+  const [focusedMediaAssetId, setFocusedMediaAssetId] = useState<string | null>(
+    initialPhase5.mediaAssetId,
+  );
+  const [focusedMediaTab, setFocusedMediaTab] = useState<'library' | 'jobs'>(
+    initialPhase5.mediaTab,
   );
   const [focusedCompetitorId, setFocusedCompetitorId] = useState<string | null>(
     readInitialCompetitorId,
@@ -163,8 +179,16 @@ export default function App() {
         setActiveModule(resolveModuleFromPath(window.location.pathname));
         setFocusedDraftId(readInitialDraftId());
         const nextAn = readInitialAnalyticsState();
+        const nextP5 = resolvePhase5TargetFromPath(window.location.pathname);
         setAnalyticsSubView(nextAn.subView);
-        setFocusedVideoId(nextAn.videoId ?? readInitialRetentionVideoId());
+        setFocusedVideoId(
+          nextAn.videoId ??
+            readInitialRetentionVideoId() ??
+            nextP5.chaptersVideoId ??
+            nextP5.shortsVideoId,
+        );
+        setFocusedMediaAssetId(nextP5.mediaAssetId);
+        setFocusedMediaTab(nextP5.mediaTab);
         setFocusedCompetitorId(readInitialCompetitorId());
       } catch {
         // Ignore history navigation errors
@@ -294,12 +318,14 @@ export default function App() {
           channelId?: string;
           draftId?: string;
           videoId?: string;
+          assetId?: string;
           competitorId?: string;
           analyticsSubView?: AnalyticsSubView;
         },
   ) => {
     let nextDraftId: string | null = null;
     let nextVideoId: string | null = null;
+    let nextAssetId: string | null = null;
     let nextCompetitorId: string | null = null;
     let nextAnalyticsSubView: AnalyticsSubView = 'overview';
 
@@ -309,12 +335,14 @@ export default function App() {
       if (arg.channelId) setFocusedChannelId(arg.channelId);
       if (arg.draftId) nextDraftId = arg.draftId;
       if (arg.videoId) nextVideoId = arg.videoId;
+      if (arg.assetId) nextAssetId = arg.assetId;
       if (arg.competitorId) nextCompetitorId = arg.competitorId;
       if (arg.analyticsSubView) nextAnalyticsSubView = arg.analyticsSubView;
     }
 
     setFocusedDraftId(nextDraftId);
     setFocusedVideoId(nextVideoId);
+    setFocusedMediaAssetId(nextAssetId);
     setFocusedCompetitorId(nextCompetitorId);
     setAnalyticsSubView(nextAnalyticsSubView);
     setActiveModule(moduleId);
@@ -336,6 +364,12 @@ export default function App() {
         targetPath = `/analytics/retention/${encodeURIComponent(nextVideoId)}`;
       } else if (moduleId === 'competitor-intelligence' && nextCompetitorId) {
         targetPath = `/intelligence/competitors/${encodeURIComponent(nextCompetitorId)}`;
+      } else if (moduleId === 'video-processing' && nextAssetId) {
+        targetPath = `/media/assets/${encodeURIComponent(nextAssetId)}`;
+      } else if (moduleId === 'chapters-generator' && nextVideoId) {
+        targetPath = `/studio/chapters/${encodeURIComponent(nextVideoId)}`;
+      } else if (moduleId === 'shorts-discovery' && nextVideoId) {
+        targetPath = `/studio/shorts/${encodeURIComponent(nextVideoId)}`;
       }
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
@@ -419,6 +453,29 @@ export default function App() {
             locale={locale}
             initialCompetitorId={focusedCompetitorId}
             onNavigate={handleNavigate}
+          />
+        );
+      case 'video-processing':
+        return (
+          <VideoProcessingView
+            locale={locale}
+            initialAssetId={focusedMediaAssetId}
+            initialTab={focusedMediaTab}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'chapters-generator':
+        return (
+          <ChaptersGeneratorView
+            locale={locale}
+            initialVideoId={focusedVideoId}
+          />
+        );
+      case 'shorts-discovery':
+        return (
+          <ShortsDiscoveryView
+            locale={locale}
+            initialVideoId={focusedVideoId}
           />
         );
       case 'ai-provider-settings':

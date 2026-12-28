@@ -61,10 +61,22 @@ import {
 } from './intelligence/competitor.service.ts';
 import { createAiContentRouter } from './routes/ai-content.routes.ts';
 import { createAnalyticsRouter } from './routes/analytics.routes.ts';
+import { createChaptersRouter } from './routes/chapters.routes.ts';
 import { createCommentsIntelligenceRouter } from './routes/comments-intelligence.routes.ts';
 import { createCompetitorRouter } from './routes/competitor.routes.ts';
 import { createContentDraftsRouter } from './routes/content-drafts.routes.ts';
+import { createMediaRouter } from './routes/media.routes.ts';
+import {
+  createShortsCandidatesRouter,
+  createVideoShortsRouter,
+} from './routes/shorts.routes.ts';
 import { createYouTubeRouter } from './routes/youtube.routes.ts';
+import { ChaptersService } from './chapters/chapters.service.ts';
+import { checkFfmpegRuntime } from './media/ffmpeg.ts';
+import { MediaService } from './media/media.service.ts';
+import { ensureMediaStorageWritable } from './media/storage.ts';
+import { enqueueVideoMediaJob, readMediaWorkerHeartbeat } from './media/worker.ts';
+import { ShortsService } from './shorts/shorts.service.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
 import { youtubeOAuthService, type YouTubeOAuthService } from './youtube/oauth.service.ts';
 import { youtubeQuotaService, type YouTubeQuotaService } from './youtube/quota.service.ts';
@@ -107,6 +119,9 @@ export interface AppDependencies {
   retentionService?: AudienceRetentionService;
   commentsIntelligenceService?: CommentsIntelligenceService;
   competitorService?: CompetitorService;
+  mediaService?: MediaService;
+  chaptersService?: ChaptersService;
+  shortsService?: ShortsService;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
   rateLimiter?: typeof consumeRateLimit;
@@ -175,6 +190,34 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
       },
     });
   const competitorSvc = overrides.competitorService ?? competitorService;
+  const mediaSvc =
+    overrides.mediaService ??
+    new MediaService({
+      youtubeRepo: ytRepo,
+      auditRepo: authDeps.auditRepo,
+      queueDispatcher: {
+        enqueueMediaProcessingJob: (payload) =>
+          enqueueVideoMediaJob({ kind: 'media_process', ...payload }),
+      },
+    });
+  const chaptersSvc =
+    overrides.chaptersService ??
+    new ChaptersService({
+      youtubeRepo: ytRepo,
+      orchestrator,
+      auditRepo: authDeps.auditRepo,
+    });
+  const shortsSvc =
+    overrides.shortsService ??
+    new ShortsService({
+      chaptersSvc,
+      orchestrator,
+      auditRepo: authDeps.auditRepo,
+      queueDispatcher: {
+        enqueueShortsRenderJob: (payload) =>
+          enqueueVideoMediaJob({ kind: 'shorts_render', ...payload }),
+      },
+    });
   const dbHealthCheck = overrides.checkDb ?? checkDatabaseHealth;
   const redisHealthCheck = overrides.checkRedis ?? checkRedisHealth;
   const requireAuth = createRequireAuthMiddleware(authDeps);
@@ -184,7 +227,10 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   app.disable('x-powered-by');
   const defaultJsonParser = express.json({ limit: '1mb' });
   app.use((req, res, next) => {
-    if (req.path === '/api/v1/ai/thumbnails/analyze') {
+    if (
+      req.path === '/api/v1/ai/thumbnails/analyze' ||
+      (req.path === '/api/v1/media/assets' && req.method === 'POST')
+    ) {
       next();
       return;
     }
@@ -204,7 +250,18 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   });
 
   app.get('/api/v1/health/ready', async (_req: Request, res: Response) => {
-    const [db, redis] = await Promise.all([dbHealthCheck(), redisHealthCheck()]);
+    const [db, redis, mediaStorage, workerHeartbeat, localFfmpeg] = await Promise.all([
+      dbHealthCheck(),
+      redisHealthCheck(),
+      ensureMediaStorageWritable(),
+      readMediaWorkerHeartbeat().catch(() => null),
+      checkFfmpegRuntime().catch(() => ({
+        ffmpegAvailable: false,
+        ffprobeAvailable: false,
+        ffmpegVersion: null,
+        ffprobeVersion: null,
+      })),
+    ]);
     const cfg = getRuntimeConfig();
     const encryptionReady = isEncryptionKeyConfigured();
 
@@ -226,6 +283,18 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
         latencyMs: redis.latencyMs,
         registeredQueues: listRegisteredQueueNames(),
         ...(redis.error ? { error: redis.error } : {}),
+      },
+      media: {
+        storageWritable: mediaStorage.ok,
+        storagePath: mediaStorage.root,
+        workerActive: Boolean(workerHeartbeat?.alive),
+        workerFfmpegAvailable: workerHeartbeat
+          ? workerHeartbeat.ffmpegAvailable
+          : localFfmpeg.ffmpegAvailable,
+        workerFfprobeAvailable: workerHeartbeat
+          ? workerHeartbeat.ffprobeAvailable
+          : localFfmpeg.ffprobeAvailable,
+        workerLastHeartbeatAt: workerHeartbeat?.updatedAt ?? null,
       },
       security: {
         encryptionKeyConfigured: encryptionReady,
@@ -422,9 +491,9 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
 
         sendOk(res, {
           phase: {
-            currentPhase: 4,
+            currentPhase: 5,
             totalPhases: 7,
-            implementedModulesCount: 14,
+            implementedModulesCount: 17,
             totalModulesCount: 21,
           },
           infrastructure: {
@@ -896,6 +965,42 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     createCompetitorRouter({
       requireAuth,
       service: competitorSvc,
+    }),
+  );
+
+  // ============================================================================
+  // Phase 5: Video Processing, Chapters Generator & Shorts Discovery
+  // ============================================================================
+  app.use(
+    '/api/v1/media',
+    createMediaRouter({
+      requireAuth,
+      service: mediaSvc,
+      rateLimiter: authDeps.rateLimiter,
+    }),
+  );
+
+  app.use(
+    '/api/v1/videos',
+    createChaptersRouter({
+      requireAuth,
+      service: chaptersSvc,
+    }),
+  );
+
+  app.use(
+    '/api/v1/videos',
+    createVideoShortsRouter({
+      requireAuth,
+      service: shortsSvc,
+    }),
+  );
+
+  app.use(
+    '/api/v1/shorts',
+    createShortsCandidatesRouter({
+      requireAuth,
+      service: shortsSvc,
     }),
   );
 

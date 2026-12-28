@@ -1111,5 +1111,271 @@ export interface CompetitorAiInsights {
   disclaimer: string;
 }
 
+// ==============================================================================
+// Phase 5 — Video Processing, Chapters Generator & Shorts Discovery Types
+// ==============================================================================
+
+export type MediaAssetStatus =
+  | 'UPLOADING'
+  | 'UPLOADED'
+  | 'QUEUED'
+  | 'PROBING'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+export type MediaAssetKind = 'SOURCE' | 'DERIVATIVE' | 'THUMBNAIL' | 'AUDIO' | 'SUBTITLE';
+export type MediaProcessingProfileCode =
+  | 'ORIGINAL'
+  | 'WEB_1080P'
+  | 'WEB_720P'
+  | 'SHORTS_VERTICAL'
+  | 'AUDIO_ONLY'
+  | 'THUMBNAIL_FRAME';
+export type ProcessingJobStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type TranscriptSourceType = 'USER_UPLOADED' | 'LOCAL_MEDIA_GENERATED' | 'YOUTUBE_IMPORTED';
+export type ChapterDraftStatus = 'DRAFT' | 'APPROVED' | 'NEEDS_REAPPROVAL' | 'ARCHIVED';
+export type ShortsCandidateStatus =
+  | 'DISCOVERED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'RENDERING'
+  | 'RENDERED'
+  | 'FAILED';
+export type ShortsCropMode = 'CENTER' | 'CUSTOM_OFFSET' | 'BLUR_BACKGROUND';
+
+export interface MediaAssetMetadata {
+  durationSec: number | null;
+  width: number | null;
+  height: number | null;
+  aspectRatio: string | null;
+  frameRate: number | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  containerFormat: string | null;
+  hasAudioStream: boolean;
+  hasVideoStream: boolean;
+  compatibilityStatus: string | null;
+  compatibilityNotes: string | null;
+  probedAt: string | null;
+}
+
+export interface MediaAsset {
+  id: string;
+  workspaceId: string;
+  youtubeVideoId: string | null;
+  parentAssetId: string | null;
+  title: string;
+  originalFileName: string | null;
+  assetKind: MediaAssetKind;
+  profileCode: MediaProcessingProfileCode | null;
+  status: MediaAssetStatus;
+  mimeType: string;
+  sha256Checksum: string;
+  sizeBytes: number;
+  sizeBytesExact: string;
+  metadata: MediaAssetMetadata;
+  derivativesCount: number;
+  jobsCount: number;
+  streamUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaProcessingProfile {
+  code: MediaProcessingProfileCode;
+  label: string;
+  description: string;
+  targetOutputKind: MediaAssetKind;
+  outputExtension: string;
+  outputMimeType: string;
+  requiresVideoStream: boolean;
+  requiresAudioStream: boolean;
+  targetResolution: string | null;
+  targetAspectRatio: string | null;
+}
+
+export interface FfmpegRuntimeInfo {
+  ffmpegAvailable: boolean;
+  ffprobeAvailable: boolean;
+  ffmpegVersion: string | null;
+  ffprobeVersion: string | null;
+}
+
+export interface MediaProcessingJob {
+  id: string;
+  workspaceId: string | null;
+  mediaAssetId: string;
+  outputAssetId: string | null;
+  queueName: string;
+  bullmqJobId: string | null;
+  jobType: string;
+  profileCode: MediaProcessingProfileCode | null;
+  status: ProcessingJobStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  progressPct: number;
+  inputParams: Record<string, unknown> | null;
+  errorCode: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TranscriptSegment {
+  id: string;
+  position: number;
+  startSec: number;
+  endSec: number;
+  text: string;
+  speaker: string | null;
+}
+
+export interface VideoTranscript {
+  id: string;
+  workspaceId: string;
+  youtubeVideoId: string | null;
+  mediaAssetId: string | null;
+  sourceType: TranscriptSourceType;
+  language: string;
+  durationSec: number | null;
+  segmentCount: number;
+  fullText: string;
+  segments: TranscriptSegment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VideoChapterItem {
+  id?: string;
+  position: number;
+  startSec: number;
+  timestampFormatted: string;
+  title: string;
+  description: string | null;
+  confidence: number | null;
+  sourceRef: string | null;
+}
+
+export interface ChapterValidationIssue {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  chapterIndex?: number;
+}
+
+export interface ChapterValidationResult {
+  valid: boolean;
+  issues: ChapterValidationIssue[];
+  rulesChecked: {
+    startsAtZero: boolean;
+    minimumCountMet: boolean;
+    strictlyIncreasing: boolean;
+    minimumDurationMet: boolean;
+    withinVideoDuration: boolean;
+  };
+}
+
+export interface VideoChapterDraft {
+  id: string;
+  workspaceId: string;
+  youtubeVideoId: string | null;
+  mediaAssetId: string | null;
+  transcriptId: string | null;
+  title: string;
+  language: string;
+  version: number;
+  status: ChapterDraftStatus;
+  videoDurationSec: number | null;
+  contentDigest: string;
+  approvedAt: string | null;
+  approvedByUserId: string | null;
+  approvedDigest: string | null;
+  invalidationReason: string | null;
+  validation: ChapterValidationResult;
+  aiGenerationRunId: string | null;
+  items: VideoChapterItem[];
+  formattedText: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShortsMeasuredSignals {
+  durationSec: number;
+  transcriptWordCount: number;
+  wordsPerMinute: number | null;
+  hasLocalSourceMedia: boolean;
+  retentionDataAvailable: boolean;
+  retentionAvgWatchPct: number | null;
+  retentionPeakWatchPct: number | null;
+  overlapsChapterBoundary: boolean;
+}
+
+export interface ShortsScoreBreakdown {
+  methodology: string;
+  measuredWeightNote: string;
+  aiAssessmentScore: number | null;
+  hookStrength: number | null;
+  standaloneClarity: number | null;
+  pacingFit: number | null;
+  insufficientDataReason: string | null;
+}
+
+export interface ShortsRenderJob {
+  id: string;
+  workspaceId: string;
+  candidateId: string;
+  processingJobId: string | null;
+  outputAssetId: string | null;
+  profileCode: MediaProcessingProfileCode;
+  cropMode: ShortsCropMode;
+  cropOffsetX: number;
+  burnSubtitles: boolean;
+  status: ProcessingJobStatus;
+  progressPct: number;
+  errorCode: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShortsCandidate {
+  id: string;
+  workspaceId: string;
+  discoveryJobId: string | null;
+  youtubeVideoId: string | null;
+  sourceAssetId: string | null;
+  outputAssetId: string | null;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  startFormatted: string;
+  endFormatted: string;
+  title: string;
+  explanation: string;
+  transcriptExcerpt: string;
+  discoveryReasons: string[];
+  measuredSignals: ShortsMeasuredSignals;
+  aiScore: number | null;
+  scoreBreakdown: ShortsScoreBreakdown;
+  aspectRatio: string;
+  cropMode: ShortsCropMode;
+  cropOffsetX: number;
+  burnSubtitles: boolean;
+  status: ShortsCandidateStatus;
+  version: number;
+  approvedAt: string | null;
+  approvedByUserId: string | null;
+  outputStreamUrl: string | null;
+  latestRenderJob: ShortsRenderJob | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 
 
