@@ -84,6 +84,8 @@ enum YouTubeSyncType {
   ANALYTICS_SYNC
   COMMENTS_SYNC
   TOKEN_REFRESH
+  RETENTION_SYNC
+  COMPETITOR_SYNC
 }
 
 enum YouTubeSyncMode {
@@ -174,6 +176,46 @@ enum AiGenerationRunStatus {
   FAILED
 }
 
+enum Phase4DataAvailability {
+  AVAILABLE
+  NO_DATA
+  NOT_CONNECTED
+  NOT_AUTHORIZED
+  NOT_SUPPORTED
+  PENDING
+  FAILED
+}
+
+enum CommentSentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+  MIXED
+  UNKNOWN
+}
+
+enum SpamRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  UNKNOWN
+}
+
+enum CommentAnalysisJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  PARTIAL
+}
+
+enum CompetitorTrackingStatus {
+  ACTIVE
+  PAUSED
+  SYNC_ERROR
+  NOT_FOUND
+}
+
 model User {
   id              String            @id @default(uuid())
   email           String            @unique
@@ -226,6 +268,14 @@ model Workspace {
   mediaAssets                    MediaAsset[]
   publishRequests                PublishRequest[]
   auditLogs                      AuditLog[]
+  retentionReports               YouTubeVideoRetentionReport[]
+  commentAnalyses                YouTubeCommentAnalysis[]
+  commentTopicClusters           CommentTopicCluster[]
+  commentAnalysisJobs            CommentAnalysisJob[]
+  competitorChannels             CompetitorChannel[]
+  competitorSnapshots            CompetitorSnapshot[]
+  competitorVideos               CompetitorVideo[]
+  competitorSyncRuns             CompetitorSyncRun[]
 }
 
 model WorkspaceMember {
@@ -420,6 +470,10 @@ model YouTubeChannel {
   contentDrafts         ContentDraft[]
   projects              ContentProject[]
   publishRequests       PublishRequest[]
+  retentionReports      YouTubeVideoRetentionReport[]
+  commentAnalyses       YouTubeCommentAnalysis[]
+  commentTopicClusters  CommentTopicCluster[]
+  commentAnalysisJobs   CommentAnalysisJob[]
 
   @@unique([workspaceId, youtubeChannelId])
   @@index([workspaceId, connectionStatus])
@@ -453,6 +507,8 @@ model YouTubeVideo {
   analyticsDaily     YouTubeVideoAnalyticsDaily[]
   comments           YouTubeComment[]
   contentDrafts      ContentDraft[]
+  retentionReports   YouTubeVideoRetentionReport[]
+  commentAnalyses    YouTubeCommentAnalysis[]
 
   @@unique([workspaceId, youtubeVideoId])
   @@index([workspaceId, channelId, publishedAt(sort: Desc)])
@@ -538,6 +594,7 @@ model YouTubeComment {
   workspace              Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   channel                YouTubeChannel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
   video                  YouTubeVideo              @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  analysis               YouTubeCommentAnalysis?
 
   @@unique([workspaceId, youtubeCommentId])
   @@index([workspaceId, channelId, publishedAt(sort: Desc)])
@@ -791,4 +848,258 @@ model AiGenerationRun {
   @@index([workspaceId, providerType])
   @@index([draftId])
 }
+
+// ==============================================================================
+// Phase 4: Advanced Analytics & Intelligence Engine Models
+// ==============================================================================
+
+model YouTubeVideoRetentionReport {
+  id                   String                 @id @default(uuid())
+  workspaceId          String
+  channelId            String
+  videoId              String
+  audienceType         String                 @default("ORGANIC")
+  availabilityStatus   Phase4DataAvailability @default(NO_DATA)
+  startDate            DateTime?              @db.Date
+  endDate              DateTime?              @db.Date
+  pointCount           Int                    @default(0)
+  introRetentionRatio  Float?
+  medianWatchRatio     Float?
+  endRetentionRatio    Float?
+  steepestDropRatio    Float?
+  steepestDropDelta    Float?
+  lastErrorCode        String?
+  lastErrorMessageSafe String?
+  syncedAt             DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  workspace            Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel              YouTubeChannel               @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  video                YouTubeVideo                 @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  points               YouTubeVideoRetentionPoint[]
+
+  @@unique([workspaceId, videoId, audienceType])
+  @@index([workspaceId, channelId])
+}
+
+model YouTubeVideoRetentionPoint {
+  id                           String                      @id @default(uuid())
+  reportId                     String
+  elapsedVideoTimeRatio        Float
+  audienceWatchRatio           Float?
+  relativeRetentionPerformance Float?
+
+  report                       YouTubeVideoRetentionReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, elapsedVideoTimeRatio])
+  @@index([reportId, elapsedVideoTimeRatio])
+}
+
+model YouTubeCommentAnalysis {
+  id                  String                   @id @default(uuid())
+  workspaceId         String
+  channelId           String
+  videoId             String
+  commentId           String                   @unique
+  analysisVersion     Int                      @default(1)
+  sentiment           CommentSentiment         @default(UNKNOWN)
+  sentimentConfidence Float?
+  detectedLanguage    String?
+  isQuestion          Boolean                  @default(false)
+  questionText        String?
+  contentOpportunity  String?
+  spamRisk            SpamRiskLevel            @default(UNKNOWN)
+  spamReason          String?
+  keyTopics           String[]
+  summary             String?
+  generationRunId     String?
+  analyzedAt          DateTime                 @default(now())
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  workspace           Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel             YouTubeChannel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  video               YouTubeVideo             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  comment             YouTubeComment           @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  topicAssignments    CommentTopicAssignment[]
+
+  @@index([workspaceId, channelId, sentiment])
+  @@index([workspaceId, channelId, isQuestion])
+  @@index([workspaceId, channelId, spamRisk])
+  @@index([workspaceId, videoId])
+}
+
+model CommentTopicCluster {
+  id              String                   @id @default(uuid())
+  workspaceId     String
+  channelId       String
+  normalizedKey   String
+  label           String
+  summary         String?
+  sampleQuestion  String?
+  commentCount    Int                      @default(0)
+  positiveCount   Int                      @default(0)
+  neutralCount    Int                      @default(0)
+  negativeCount   Int                      @default(0)
+  mixedCount      Int                      @default(0)
+  firstObservedAt DateTime?
+  lastObservedAt  DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  workspace       Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel         YouTubeChannel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  assignments     CommentTopicAssignment[]
+
+  @@unique([workspaceId, channelId, normalizedKey])
+  @@index([workspaceId, channelId, commentCount(sort: Desc)])
+}
+
+model CommentTopicAssignment {
+  id         String                 @id @default(uuid())
+  clusterId  String
+  analysisId String
+  createdAt  DateTime               @default(now())
+
+  cluster    CommentTopicCluster    @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  analysis   YouTubeCommentAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@unique([clusterId, analysisId])
+  @@index([analysisId])
+}
+
+model CommentAnalysisJob {
+  id                String                   @id @default(uuid())
+  workspaceId       String
+  channelId         String
+  videoId           String?
+  dedupeKey         String
+  status            CommentAnalysisJobStatus @default(QUEUED)
+  analysisVersion   Int                      @default(1)
+  forceReanalyze    Boolean                  @default(false)
+  totalComments     Int                      @default(0)
+  processedComments Int                      @default(0)
+  failedComments    Int                      @default(0)
+  queueJobId        String?
+  errorCode         String?
+  errorMessageSafe  String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  workspace         Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel           YouTubeChannel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, channelId, createdAt(sort: Desc)])
+  @@index([dedupeKey, status])
+}
+
+model CompetitorChannel {
+  id                       String                   @id @default(uuid())
+  workspaceId              String
+  youtubeChannelId         String
+  handle                   String?
+  canonicalUrl             String
+  title                    String
+  description              String?
+  thumbnailUrl             String?
+  country                  String?
+  publishedAt              DateTime?
+  uploadsPlaylistId        String?
+  subscriberCount          BigInt?
+  hiddenSubscriberCount    Boolean                  @default(false)
+  viewCount                BigInt?
+  videoCount               Int?
+  notes                    String?
+  tags                     String[]
+  status                   CompetitorTrackingStatus @default(ACTIVE)
+  availabilityStatus       Phase4DataAvailability   @default(PENDING)
+  lastSyncedAt             DateTime?
+  lastSyncErrorCode        String?
+  lastSyncErrorMessageSafe String?
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+
+  workspace                Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  snapshots                CompetitorSnapshot[]
+  videos                   CompetitorVideo[]
+  syncRuns                 CompetitorSyncRun[]
+
+  @@unique([workspaceId, youtubeChannelId])
+  @@index([workspaceId, status])
+}
+
+model CompetitorSnapshot {
+  id                    String            @id @default(uuid())
+  workspaceId           String
+  competitorId          String
+  snapshotDate          DateTime          @db.Date
+  subscriberCount       BigInt?
+  hiddenSubscriberCount Boolean           @default(false)
+  viewCount             BigInt?
+  videoCount            Int?
+  recentAvgViews        Float?
+  recentAvgLikes        Float?
+  recentAvgComments     Float?
+  uploadsLast30d        Int?
+  capturedAt            DateTime          @default(now())
+
+  workspace             Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  competitor            CompetitorChannel @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@unique([competitorId, snapshotDate])
+  @@index([workspaceId, competitorId, snapshotDate(sort: Desc)])
+}
+
+model CompetitorVideo {
+  id             String            @id @default(uuid())
+  workspaceId    String
+  competitorId   String
+  youtubeVideoId String
+  title          String
+  description    String            @default("")
+  thumbnailUrl   String?
+  publishedAt    DateTime?
+  durationIso    String?
+  durationSec    Int?
+  viewCount      BigInt?
+  likeCount      BigInt?
+  commentCount   BigInt?
+  tags           String[]
+  categoryId     String?
+  lastSyncedAt   DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  competitor     CompetitorChannel @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@unique([competitorId, youtubeVideoId])
+  @@index([workspaceId, competitorId, publishedAt(sort: Desc)])
+}
+
+model CompetitorSyncRun {
+  id               String               @id @default(uuid())
+  workspaceId      String
+  competitorId     String
+  status           YouTubeSyncJobStatus @default(QUEUED)
+  queueJobId       String?
+  itemsProcessed   Int                  @default(0)
+  quotaUnitsUsed   Int                  @default(0)
+  errorCode        String?
+  errorMessageSafe String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  workspace        Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  competitor       CompetitorChannel    @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, competitorId, createdAt(sort: Desc)])
+  @@index([competitorId, status])
+}
+
 

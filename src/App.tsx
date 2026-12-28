@@ -5,7 +5,9 @@ import { TopBar } from './components/TopBar';
 import {
   extractNestedIdFromPath,
   getPathForModule,
+  resolveAnalyticsSubViewFromPath,
   resolveModuleFromPath,
+  type AnalyticsSubView,
 } from './config/routes';
 import { TRANSLATIONS } from './i18n/translations';
 import { apiRequest, setSessionToken } from './lib/api';
@@ -20,8 +22,10 @@ import type {
 import { AiHistoryView } from './views/AiHistoryView';
 import { AiProviderSettingsView } from './views/AiProviderSettingsView';
 import { ApplicationSettingsView } from './views/ApplicationSettingsView';
+import { AudienceRetentionView } from './views/AudienceRetentionView';
 import { ChannelAnalyticsView } from './views/ChannelAnalyticsView';
 import { CommentsView } from './views/CommentsView';
+import { CompetitorIntelligenceView } from './views/CompetitorIntelligenceView';
 import { DashboardView } from './views/DashboardView';
 import { DraftLibraryView } from './views/DraftLibraryView';
 import { HookLabView } from './views/HookLabView';
@@ -73,6 +77,30 @@ function readInitialDraftId(): string | null {
   }
 }
 
+function readInitialAnalyticsState(): { subView: AnalyticsSubView; videoId: string | null } {
+  try {
+    return resolveAnalyticsSubViewFromPath(window.location.pathname);
+  } catch {
+    return { subView: 'overview', videoId: null };
+  }
+}
+
+function readInitialRetentionVideoId(): string | null {
+  try {
+    return extractNestedIdFromPath(window.location.pathname, '/analytics/retention');
+  } catch {
+    return null;
+  }
+}
+
+function readInitialCompetitorId(): string | null {
+  try {
+    return extractNestedIdFromPath(window.location.pathname, '/intelligence/competitors');
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [locale, setLocale] = useState<Locale>(readInitialLocale);
@@ -82,6 +110,16 @@ export default function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>(readInitialModule);
   const [focusedChannelId, setFocusedChannelId] = useState<string | undefined>(undefined);
   const [focusedDraftId, setFocusedDraftId] = useState<string | null>(readInitialDraftId);
+  const initialAnalytics = readInitialAnalyticsState();
+  const [analyticsSubView, setAnalyticsSubView] = useState<AnalyticsSubView>(
+    initialAnalytics.subView,
+  );
+  const [focusedVideoId, setFocusedVideoId] = useState<string | null>(
+    initialAnalytics.videoId ?? readInitialRetentionVideoId(),
+  );
+  const [focusedCompetitorId, setFocusedCompetitorId] = useState<string | null>(
+    readInitialCompetitorId,
+  );
   const [oauthFeedback, setOauthFeedback] = useState<{
     status: 'connected' | 'error';
     channels?: number;
@@ -124,6 +162,10 @@ export default function App() {
       try {
         setActiveModule(resolveModuleFromPath(window.location.pathname));
         setFocusedDraftId(readInitialDraftId());
+        const nextAn = readInitialAnalyticsState();
+        setAnalyticsSubView(nextAn.subView);
+        setFocusedVideoId(nextAn.videoId ?? readInitialRetentionVideoId());
+        setFocusedCompetitorId(readInitialCompetitorId());
       } catch {
         // Ignore history navigation errors
       }
@@ -246,25 +288,55 @@ export default function App() {
 
   const handleNavigate = (
     moduleId: ModuleId,
-    arg?: string | { channelId?: string; draftId?: string },
+    arg?:
+      | string
+      | {
+          channelId?: string;
+          draftId?: string;
+          videoId?: string;
+          competitorId?: string;
+          analyticsSubView?: AnalyticsSubView;
+        },
   ) => {
     let nextDraftId: string | null = null;
+    let nextVideoId: string | null = null;
+    let nextCompetitorId: string | null = null;
+    let nextAnalyticsSubView: AnalyticsSubView = 'overview';
+
     if (typeof arg === 'string') {
       if (arg) setFocusedChannelId(arg);
     } else if (arg) {
       if (arg.channelId) setFocusedChannelId(arg.channelId);
       if (arg.draftId) nextDraftId = arg.draftId;
+      if (arg.videoId) nextVideoId = arg.videoId;
+      if (arg.competitorId) nextCompetitorId = arg.competitorId;
+      if (arg.analyticsSubView) nextAnalyticsSubView = arg.analyticsSubView;
     }
 
     setFocusedDraftId(nextDraftId);
+    setFocusedVideoId(nextVideoId);
+    setFocusedCompetitorId(nextCompetitorId);
+    setAnalyticsSubView(nextAnalyticsSubView);
     setActiveModule(moduleId);
 
     try {
       const basePath = getPathForModule(moduleId);
-      const targetPath =
-        nextDraftId && (moduleId === 'draft-library' || moduleId === 'script-writer')
-          ? `${basePath}/${encodeURIComponent(nextDraftId)}`
-          : basePath;
+      let targetPath = basePath;
+      if (nextDraftId && (moduleId === 'draft-library' || moduleId === 'script-writer')) {
+        targetPath = `${basePath}/${encodeURIComponent(nextDraftId)}`;
+      } else if (moduleId === 'channel-analytics') {
+        if (nextAnalyticsSubView === 'video-detail' && nextVideoId) {
+          targetPath = `/analytics/videos/${encodeURIComponent(nextVideoId)}`;
+        } else if (nextAnalyticsSubView === 'videos') {
+          targetPath = '/analytics/videos';
+        } else {
+          targetPath = '/analytics/overview';
+        }
+      } else if (moduleId === 'audience-retention' && nextVideoId) {
+        targetPath = `/analytics/retention/${encodeURIComponent(nextVideoId)}`;
+      } else if (moduleId === 'competitor-intelligence' && nextCompetitorId) {
+        targetPath = `/intelligence/competitors/${encodeURIComponent(nextCompetitorId)}`;
+      }
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -319,6 +391,17 @@ export default function App() {
           <ChannelAnalyticsView
             locale={locale}
             initialChannelId={focusedChannelId}
+            initialSubView={analyticsSubView}
+            initialVideoId={focusedVideoId}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'audience-retention':
+        return (
+          <AudienceRetentionView
+            locale={locale}
+            initialChannelId={focusedChannelId}
+            initialVideoId={focusedVideoId}
             onNavigate={handleNavigate}
           />
         );
@@ -327,6 +410,14 @@ export default function App() {
           <CommentsView
             locale={locale}
             initialChannelId={focusedChannelId}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'competitor-intelligence':
+        return (
+          <CompetitorIntelligenceView
+            locale={locale}
+            initialCompetitorId={focusedCompetitorId}
             onNavigate={handleNavigate}
           />
         );

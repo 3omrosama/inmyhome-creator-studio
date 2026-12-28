@@ -463,6 +463,154 @@ export interface TranslationDictionary {
       generationTypeLabels: Record<string, string>;
     };
   };
+  phase4: {
+    availabilityLabels: Record<string, string>;
+    freshnessLabels: Record<string, string>;
+    analytics: {
+      tabOverview: string;
+      tabVideos: string;
+      tabVideoDetail: string;
+      range365d: string;
+      previousPeriod: string;
+      noBaseline: string;
+      lastSynced: string;
+      daysWithData: string;
+      searchVideosPlaceholder: string;
+      sortViews: string;
+      sortWatchTime: string;
+      sortAvgPct: string;
+      sortAvgDur: string;
+      sortSubscribers: string;
+      sortPublished: string;
+      inspectVideo: string;
+      viewRetention: string;
+      backToVideos: string;
+      lifetimeViews: string;
+      lifetimeLikes: string;
+      lifetimeComments: string;
+      rangeSummaryTitle: string;
+      dailyTrendsTitle: string;
+    };
+    retention: {
+      heading: string;
+      subheading: string;
+      ownerOnlyNotice: string;
+      selectChannel: string;
+      selectVideo: string;
+      noVideosAvailable: string;
+      syncRetentionBtn: string;
+      syncing: string;
+      curveTitle: string;
+      audienceWatchLabel: string;
+      relativePerfLabel: string;
+      elapsedAxisLabel: string;
+      introRetention: string;
+      medianWatch: string;
+      endRetention: string;
+      steepestDrop: string;
+      pointsCount: string;
+      generateInsightsBtn: string;
+      generatingInsights: string;
+      insightsUnavailableHint: string;
+      observedDataTitle: string;
+      aiInterpretationTitle: string;
+      suggestedActionsTitle: string;
+      dropOffHypotheses: string;
+      strengthsObserved: string;
+      emptyCurveTitle: string;
+    };
+    commentsIntel: {
+      heading: string;
+      subheading: string;
+      readOnlyBannerTitle: string;
+      readOnlyBannerBody: string;
+      tabOverview: string;
+      tabTopics: string;
+      tabQuestions: string;
+      tabExplorer: string;
+      analyzeBtn: string;
+      reanalyzeBtn: string;
+      analyzing: string;
+      syncCommentsBtn: string;
+      totalSynced: string;
+      analyzedCount: string;
+      questionsCount: string;
+      topicClustersCount: string;
+      sentimentTitle: string;
+      spamRiskTitle: string;
+      spamAdvisoryNote: string;
+      languageDistTitle: string;
+      allSentiments: string;
+      allSpamRisks: string;
+      sentimentLabels: Record<string, string>;
+      spamLabels: Record<string, string>;
+      inspectSource: string;
+      sourceModalTitle: string;
+      contentOpportunity: string;
+      firstLastObserved: string;
+      sampleComments: string;
+      noAnalyzedYetTitle: string;
+      noAnalyzedYetBody: string;
+      noTopicsYet: string;
+      noQuestionsYet: string;
+      jobStatusBanner: string;
+    };
+    competitors: {
+      heading: string;
+      subheading: string;
+      publicOnlyBannerTitle: string;
+      publicOnlyBannerBody: string;
+      tabWatchlist: string;
+      tabComparison: string;
+      addCompetitorBtn: string;
+      identifierLabel: string;
+      identifierPlaceholder: string;
+      identifierHint: string;
+      notesLabel: string;
+      tagsLabel: string;
+      tagsPlaceholder: string;
+      addSubmitBtn: string;
+      adding: string;
+      syncNow: string;
+      syncing: string;
+      pauseBtn: string;
+      resumeBtn: string;
+      deleteBtn: string;
+      deleteConfirmTitle: string;
+      deleteConfirmBody: string;
+      confirmDelete: string;
+      inspectDetail: string;
+      backToWatchlist: string;
+      noCompetitorsTitle: string;
+      noCompetitorsBody: string;
+      hiddenSubscribers: string;
+      unavailableMetric: string;
+      recentVideosTitle: string;
+      noTrackedVideos: string;
+      snapshotHistoryTitle: string;
+      noSnapshotsYet: string;
+      syncRunsTitle: string;
+      generateInsightsBtn: string;
+      generatingInsights: string;
+      insightsTitle: string;
+      titlePatterns: string;
+      recurringTopics: string;
+      cadenceAssessment: string;
+      strategicTakeaways: string;
+      compareOwnChannel: string;
+      compareOwnBadge: string;
+      compareCompBadge: string;
+      colChannel: string;
+      colSubscribers: string;
+      colTotalViews: string;
+      colVideos: string;
+      colUploads30d: string;
+      colAvgViews: string;
+      colAvgLikes: string;
+      colAvgComments: string;
+      statusLabels: Record<string, string>;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
@@ -620,9 +768,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     dashboard: {
       heading: 'Studio Overview',
-      subheading: 'Phase 3 AI Content Engine & Content Intelligence active alongside PostgreSQL, Redis/BullMQ, and Phase 2 YouTube foundation.',
+      subheading: 'Phase 4 Advanced Analytics & Intelligence Engine active alongside PostgreSQL, Redis/BullMQ, YouTube Data/Analytics v2, and AI Content Engine.',
       kpiPhase: 'Implementation Phase',
-      kpiPhaseDetail: 'Core platform + YouTube foundation + AI Content Engine',
+      kpiPhaseDetail: 'Core + YouTube + AI Studio + Advanced Analytics & Intelligence',
       kpiAiProviders: 'Active AI Providers',
       kpiAiDetail: 'Configured in server environment',
       kpiYoutube: 'Connected YouTube Channels',
@@ -1079,6 +1227,182 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           title_analyze: 'Title Analyze',
           thumbnail_analyze: 'Thumbnail Critique',
           seo_generate: 'SEO Package',
+        },
+      },
+    },
+    phase4: {
+      availabilityLabels: {
+        AVAILABLE: 'Available',
+        NO_DATA: 'No Data',
+        NOT_CONNECTED: 'Not Connected',
+        NOT_AUTHORIZED: 'Not Authorized',
+        NOT_SUPPORTED: 'Not Supported',
+        PENDING: 'Pending',
+        FAILED: 'Failed',
+      },
+      freshnessLabels: {
+        fresh: 'Fresh',
+        stale: 'Stale (>24h)',
+        never_synced: 'Never Synced',
+      },
+      analytics: {
+        tabOverview: 'Overview',
+        tabVideos: 'Video Analytics',
+        tabVideoDetail: 'Video Detail',
+        range365d: '365 Days',
+        previousPeriod: 'vs prev period',
+        noBaseline: 'No baseline',
+        lastSynced: 'Last synced',
+        daysWithData: 'days with data',
+        searchVideosPlaceholder: 'Search synced videos by title or video ID...',
+        sortViews: 'Views',
+        sortWatchTime: 'Watch Time',
+        sortAvgPct: 'Avg View %',
+        sortAvgDur: 'Avg Duration',
+        sortSubscribers: 'Net Subscribers',
+        sortPublished: 'Newest Published',
+        inspectVideo: 'Inspect',
+        viewRetention: 'View Audience Retention',
+        backToVideos: 'Back to Video Analytics',
+        lifetimeViews: 'Lifetime Views (Data API)',
+        lifetimeLikes: 'Lifetime Likes',
+        lifetimeComments: 'Lifetime Comments',
+        rangeSummaryTitle: 'Selected Date Range Performance',
+        dailyTrendsTitle: 'Video Daily Trends',
+      },
+      retention: {
+        heading: 'Audience Retention',
+        subheading: 'Owned-video retention curves sourced strictly from official YouTube Analytics API v2 (audienceWatchRatio & relativeRetentionPerformance).',
+        ownerOnlyNotice: 'Audience retention is strictly available for your own connected YouTube channels. Competitor retention is never available via official YouTube APIs.',
+        selectChannel: 'Channel',
+        selectVideo: 'Video',
+        noVideosAvailable: 'No synced videos found for this channel.',
+        syncRetentionBtn: 'Sync Retention Curve',
+        syncing: 'Syncing Retention...',
+        curveTitle: 'Audience Watch Ratio Over Video Timeline',
+        audienceWatchLabel: 'Audience Watch Ratio (%)',
+        relativePerfLabel: 'Relative Retention (0–100%)',
+        elapsedAxisLabel: 'Elapsed Video Progress (%)',
+        introRetention: 'Intro Retention (~10%)',
+        medianWatch: 'Median Watch Ratio',
+        endRetention: 'End Retention',
+        steepestDrop: 'Steepest Observed Drop',
+        pointsCount: 'Curve Data Points',
+        generateInsightsBtn: 'Generate AI Retention Insights',
+        generatingInsights: 'Analyzing Curve...',
+        insightsUnavailableHint: 'AI retention insights require an available retention curve for this video.',
+        observedDataTitle: 'Observed YouTube Analytics Data',
+        aiInterpretationTitle: 'AI Diagnostic Interpretation (Advisory)',
+        suggestedActionsTitle: 'Suggested Editorial Actions',
+        dropOffHypotheses: 'Drop-Off Hypotheses',
+        strengthsObserved: 'Strengths Observed',
+        emptyCurveTitle: 'Retention curve unavailable for this video',
+      },
+      commentsIntel: {
+        heading: 'Comments Intelligence',
+        subheading: 'Strictly read-only AI sentiment, topic clustering, audience questions, and advisory spam risk derived from your synced YouTube comments.',
+        readOnlyBannerTitle: 'Strictly Read-Only Mode',
+        readOnlyBannerBody: 'Comments Intelligence is read-only. Posting replies, deleting, hiding, or moderating comments on YouTube is disabled by architecture.',
+        tabOverview: 'Overview & Sentiment',
+        tabTopics: 'Topic Clusters',
+        tabQuestions: 'Questions & Opportunities',
+        tabExplorer: 'Raw Comments Explorer',
+        analyzeBtn: 'Analyze New Comments',
+        reanalyzeBtn: 'Re-Analyze All',
+        analyzing: 'Starting Analysis...',
+        syncCommentsBtn: 'Sync Comments',
+        totalSynced: 'Synced Comments',
+        analyzedCount: 'Analyzed by AI',
+        questionsCount: 'Audience Questions',
+        topicClustersCount: 'Topic Clusters',
+        sentimentTitle: 'Sentiment Distribution',
+        spamRiskTitle: 'Advisory Spam Risk',
+        spamAdvisoryNote: 'Spam risk flags are advisory only — no comments are automatically hidden, deleted, or moderated.',
+        languageDistTitle: 'Detected Languages',
+        allSentiments: 'All Sentiments',
+        allSpamRisks: 'All Spam Levels',
+        sentimentLabels: {
+          POSITIVE: 'Positive',
+          NEUTRAL: 'Neutral',
+          NEGATIVE: 'Negative',
+          MIXED: 'Mixed',
+          UNKNOWN: 'Unknown',
+        },
+        spamLabels: {
+          LOW: 'Low Risk',
+          MEDIUM: 'Medium Risk',
+          HIGH: 'High Risk (Advisory)',
+          UNKNOWN: 'Unknown',
+        },
+        inspectSource: 'Inspect Source',
+        sourceModalTitle: 'Source Comment & AI Classification',
+        contentOpportunity: 'Content Opportunity',
+        firstLastObserved: 'Observed Window',
+        sampleComments: 'Traceable Sample Comments',
+        noAnalyzedYetTitle: 'No comments have been analyzed yet',
+        noAnalyzedYetBody: 'Sync comments from a connected channel, then click "Analyze New Comments" to run read-only AI classification.',
+        noTopicsYet: 'No recurring topic clusters have been generated yet.',
+        noQuestionsYet: 'No audience questions or content opportunities detected yet.',
+        jobStatusBanner: 'Analysis Job Status',
+      },
+      competitors: {
+        heading: 'Competitor Intelligence',
+        subheading: 'Track public YouTube competitor channels via official quota-guarded YouTube Data API v3 endpoints and compare strictly public metrics.',
+        publicOnlyBannerTitle: 'Public YouTube Data Only',
+        publicOnlyBannerBody: 'Only official public YouTube Data API v3 metadata is collected. Private analytics, revenue, CTR, impressions, and audience retention are never available for competitors.',
+        tabWatchlist: 'Tracked Watchlist',
+        tabComparison: 'Public Comparison',
+        addCompetitorBtn: 'Add Competitor',
+        identifierLabel: 'Channel ID, @handle, or YouTube Channel URL',
+        identifierPlaceholder: 'e.g. UCxxxxxxxxxxxxxxxxxxxxxx or @channelhandle',
+        identifierHint: 'Only canonical YouTube channel IDs (UC...), @handles, or official youtube.com channel URLs are accepted.',
+        notesLabel: 'Internal Notes (Optional)',
+        tagsLabel: 'Tags (comma-separated)',
+        tagsPlaceholder: 'e.g. tech, arabic, tutorials',
+        addSubmitBtn: 'Add & Sync Public Data',
+        adding: 'Resolving Channel...',
+        syncNow: 'Sync Public Data',
+        syncing: 'Syncing...',
+        pauseBtn: 'Pause',
+        resumeBtn: 'Resume',
+        deleteBtn: 'Remove',
+        deleteConfirmTitle: 'Remove Tracked Competitor?',
+        deleteConfirmBody: 'This permanently deletes the tracked competitor record, snapshots, and cached public videos from your workspace.',
+        confirmDelete: 'Remove Competitor',
+        inspectDetail: 'Inspect',
+        backToWatchlist: 'Back to Watchlist',
+        noCompetitorsTitle: 'No competitors tracked yet',
+        noCompetitorsBody: 'Add a public YouTube channel by Channel ID (UC...) or @handle to track upload cadence, public video performance, and historical snapshots.',
+        hiddenSubscribers: 'Hidden by channel',
+        unavailableMetric: 'Unavailable',
+        recentVideosTitle: 'Recent Public Videos',
+        noTrackedVideos: 'No public videos synced yet. Run a sync to fetch recent uploads.',
+        snapshotHistoryTitle: 'Historical Public Snapshots',
+        noSnapshotsYet: 'Sync over multiple days to build a historical growth curve.',
+        syncRunsTitle: 'Recent Sync Runs',
+        generateInsightsBtn: 'Generate AI Public Pattern Insights',
+        generatingInsights: 'Analyzing Public Patterns...',
+        insightsTitle: 'AI Public Pattern Insights (Advisory)',
+        titlePatterns: 'Observed Title Patterns',
+        recurringTopics: 'Recurring Public Topics',
+        cadenceAssessment: 'Upload Cadence Assessment',
+        strategicTakeaways: 'Strategic Takeaways',
+        compareOwnChannel: 'Own Channel (Public View)',
+        compareOwnBadge: 'Your Channel',
+        compareCompBadge: 'Competitor',
+        colChannel: 'Channel',
+        colSubscribers: 'Subscribers',
+        colTotalViews: 'Total Views',
+        colVideos: 'Videos',
+        colUploads30d: 'Uploads (30d)',
+        colAvgViews: 'Recent Avg Views',
+        colAvgLikes: 'Recent Avg Likes',
+        colAvgComments: 'Recent Avg Comments',
+        statusLabels: {
+          ACTIVE: 'Active',
+          PAUSED: 'Paused',
+          SYNC_ERROR: 'Sync Error',
+          NOT_FOUND: 'Not Found',
         },
       },
     },
@@ -1696,6 +2020,182 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           title_analyze: 'تحليل عناوين',
           thumbnail_analyze: 'نقد صورة مصغرة',
           seo_generate: 'توليد حزمة سيو',
+        },
+      },
+    },
+    phase4: {
+      availabilityLabels: {
+        AVAILABLE: 'متاح',
+        NO_DATA: 'لا توجد بيانات',
+        NOT_CONNECTED: 'غير متصل',
+        NOT_AUTHORIZED: 'غير مصرح به',
+        NOT_SUPPORTED: 'غير مدعوم',
+        PENDING: 'قيد التنفيذ',
+        FAILED: 'فشل',
+      },
+      freshnessLabels: {
+        fresh: 'محدّث',
+        stale: 'قديم (>24 ساعة)',
+        never_synced: 'لم تتم المزامنة',
+      },
+      analytics: {
+        tabOverview: 'نظرة عامة',
+        tabVideos: 'تحليلات الفيديوهات',
+        tabVideoDetail: 'تفاصيل الفيديو',
+        range365d: '365 يوماً',
+        previousPeriod: 'مقارنة بالفترة السابقة',
+        noBaseline: 'لا يوجد أساس مقارنة',
+        lastSynced: 'آخر مزامنة',
+        daysWithData: 'أيام بها بيانات',
+        searchVideosPlaceholder: 'ابحث في الفيديوهات المتزامنة بالعنوان أو المعرف...',
+        sortViews: 'المشاهدات',
+        sortWatchTime: 'وقت المشاهدة',
+        sortAvgPct: 'متوسط نسبة المشاهدة',
+        sortAvgDur: 'متوسط مدة المشاهدة',
+        sortSubscribers: 'صافي المشتركين',
+        sortPublished: 'الأحدث نشراً',
+        inspectVideo: 'عرض التفاصيل',
+        viewRetention: 'عرض احتفاظ الجمهور',
+        backToVideos: 'العودة إلى تحليلات الفيديوهات',
+        lifetimeViews: 'إجمالي المشاهدات (Data API)',
+        lifetimeLikes: 'إجمالي الإعجابات',
+        lifetimeComments: 'إجمالي التعليقات',
+        rangeSummaryTitle: 'أداء الفترة الزمنية المحددة',
+        dailyTrendsTitle: 'الاتجاه اليومي للفيديو',
+      },
+      retention: {
+        heading: 'تحليل احتفاظ الجمهور',
+        subheading: 'منحنيات احتفاظ الفيديوهات المملوكة حصرياً عبر YouTube Analytics API v2 الرسمي (audienceWatchRatio و relativeRetentionPerformance).',
+        ownerOnlyNotice: 'بيانات احتفاظ الجمهور متاحة حصرياً لقنواتك المتصلة فقط. لا تتوفر بيانات احتفاظ المنافسين عبر واجهات يوتيوب الرسمية أبداً.',
+        selectChannel: 'القناة',
+        selectVideo: 'الفيديو',
+        noVideosAvailable: 'لا توجد فيديوهات متزامنة لهذه القناة.',
+        syncRetentionBtn: 'مزامنة منحنى الاحتفاظ',
+        syncing: 'جارٍ مزامنة الاحتفاظ...',
+        curveTitle: 'نسبة مشاهدة الجمهور على امتداد زمن الفيديو',
+        audienceWatchLabel: 'نسبة بقاء الجمهور (%)',
+        relativePerfLabel: 'الأداء النسبي (0–100%)',
+        elapsedAxisLabel: 'التقدم الزمني للفيديو (%)',
+        introRetention: 'الاحتفاظ في المقدمة (~10%)',
+        medianWatch: 'متوسط نسبة المشاهدة',
+        endRetention: 'الاحتفاظ عند النهاية',
+        steepestDrop: 'أكبر هبوط مُلاحظ',
+        pointsCount: 'نقاط المنحنى',
+        generateInsightsBtn: 'توليد رؤى الاحتفاظ بالذكاء الاصطناعي',
+        generatingInsights: 'جارٍ تحليل المنحنى...',
+        insightsUnavailableHint: 'تتطلب رؤى الذكاء الاصطناعي توفر منحنى احتفاظ حقيقي لهذا الفيديو.',
+        observedDataTitle: 'البيانات الفعلية من YouTube Analytics',
+        aiInterpretationTitle: 'التشخيص الاستشاري بالذكاء الاصطناعي',
+        suggestedActionsTitle: 'إجراءات تحريرية مقترحة',
+        dropOffHypotheses: 'فرضيات أسباب الهبوط',
+        strengthsObserved: 'نقاط القوة المُلاحظة',
+        emptyCurveTitle: 'منحنى الاحتفاظ غير متاح لهذا الفيديو',
+      },
+      commentsIntel: {
+        heading: 'ذكاء التعليقات (Comments Intelligence)',
+        subheading: 'تحليل انطباعات الجمهور والمحاور المتكررة وأسئلة المشاهدين ومؤشرات السبام الاستشارية بوضع القراءة فقط بالكامل.',
+        readOnlyBannerTitle: 'وضع القراءة فقط بالكامل',
+        readOnlyBannerBody: 'وحدة ذكاء التعليقات تعمل للقراءة فقط. إرسال الردود أو الحذف أو الإخفاء أو إدارة التعليقات على يوتيوب معطّل معمارياً.',
+        tabOverview: 'الملخص والانطباعات',
+        tabTopics: 'المحاور المتكررة',
+        tabQuestions: 'الأسئلة وفرص المحتوى',
+        tabExplorer: 'مستكشف التعليقات الخام',
+        analyzeBtn: 'تحليل التعليقات الجديدة',
+        reanalyzeBtn: 'إعادة تحليل الكل',
+        analyzing: 'جارٍ بدء التحليل...',
+        syncCommentsBtn: 'مزامنة التعليقات',
+        totalSynced: 'التعليقات المتزامنة',
+        analyzedCount: 'التعليقات المحلّلة',
+        questionsCount: 'أسئلة الجمهور',
+        topicClustersCount: 'المحاور المستخرجة',
+        sentimentTitle: 'توزيع الانطباعات (Sentiment)',
+        spamRiskTitle: 'مؤشر مخاطر السبام (استشاري)',
+        spamAdvisoryNote: 'مؤشرات السبام استشارية فقط ولا يتم إخفاء أو حذف أو إدارة أي تعليق تلقائياً.',
+        languageDistTitle: 'اللغات المكتشفة',
+        allSentiments: 'كل الانطباعات',
+        allSpamRisks: 'كل مستويات السبام',
+        sentimentLabels: {
+          POSITIVE: 'إيجابي',
+          NEUTRAL: 'محايد',
+          NEGATIVE: 'سلبي',
+          MIXED: 'مختلط',
+          UNKNOWN: 'غير محدد',
+        },
+        spamLabels: {
+          LOW: 'منخفض',
+          MEDIUM: 'متوسط',
+          HIGH: 'مرتفع (استشاري)',
+          UNKNOWN: 'غير محدد',
+        },
+        inspectSource: 'عرض المصدر',
+        sourceModalTitle: 'التعليق الأصلي وتصنيف الذكاء الاصطناعي',
+        contentOpportunity: 'فرصة محتوى مقترحة',
+        firstLastObserved: 'نطاق الرصد',
+        sampleComments: 'عينات قابلة للتتبع من التعليقات',
+        noAnalyzedYetTitle: 'لم يتم تحليل أي تعليقات بعد',
+        noAnalyzedYetBody: 'زامن التعليقات من قناة متصلة ثم اضغط «تحليل التعليقات الجديدة» لتشغيل التصنيف بوضع القراءة فقط.',
+        noTopicsYet: 'لم تُستخرج أي محاور متكررة بعد.',
+        noQuestionsYet: 'لم تُرصد أي أسئلة جمهور أو فرص محتوى بعد.',
+        jobStatusBanner: 'حالة مهمة التحليل',
+      },
+      competitors: {
+        heading: 'ذكاء المنافسين (Competitor Intelligence)',
+        subheading: 'تتبّع قنوات المنافسين العامة عبر واجهة YouTube Data API v3 الرسمية المحمية بحصة الاستهلاك وقارن المقاييس العامة فقط.',
+        publicOnlyBannerTitle: 'بيانات يوتيوب العامة فقط',
+        publicOnlyBannerBody: 'يتم جمع البيانات العامة الرسمية من YouTube Data API v3 فقط. التحليلات الخاصة والأرباح ونسبة النقر CTR واحتفاظ الجمهور غير متاحة للمنافسين أبداً.',
+        tabWatchlist: 'قائمة المتابعة',
+        tabComparison: 'المقارنة العامة',
+        addCompetitorBtn: 'إضافة منافس',
+        identifierLabel: 'معرّف القناة (UC...) أو @handle أو رابط قناة يوتيوب',
+        identifierPlaceholder: 'مثال: UCxxxxxxxxxxxxxxxxxxxxxx أو @channelhandle',
+        identifierHint: 'يُقبل فقط معرّف قناة رسمي (UC...) أو @handle أو رابط youtube.com رسمي للقناة.',
+        notesLabel: 'ملاحظات داخلية (اختياري)',
+        tagsLabel: 'وسوم (مفصولة بفاصلة)',
+        tagsPlaceholder: 'مثال: تقنية، عربي، شروحات',
+        addSubmitBtn: 'إضافة ومزامنة البيانات العامة',
+        adding: 'جارٍ التحقق من القناة...',
+        syncNow: 'مزامنة البيانات العامة',
+        syncing: 'جارٍ المزامنة...',
+        pauseBtn: 'إيقاف مؤقت',
+        resumeBtn: 'استئناف',
+        deleteBtn: 'حذف',
+        deleteConfirmTitle: 'إزالة قناة المنافس؟',
+        deleteConfirmBody: 'سيؤدي ذلك إلى حذف سجل المنافس واللقطات التاريخية والفيديوهات العامة المخزّنة له نهائياً من مساحة العمل.',
+        confirmDelete: 'حذف المنافس',
+        inspectDetail: 'استعراض',
+        backToWatchlist: 'العودة لقائمة المتابعة',
+        noCompetitorsTitle: 'لا توجد قنوات منافسين قيد المتابعة بعد',
+        noCompetitorsBody: 'أضف قناة يوتيوب عامة عبر معرّف القناة (UC...) أو @handle لتتبع وتيرة النشر وأداء الفيديوهات العامة واللقطات التاريخية.',
+        hiddenSubscribers: 'مخفي من القناة',
+        unavailableMetric: 'غير متاح',
+        recentVideosTitle: 'أحدث الفيديوهات العامة',
+        noTrackedVideos: 'لا توجد فيديوهات عامة متزامنة بعد. شغّل المزامنة لجلب أحدث الرفوعات.',
+        snapshotHistoryTitle: 'اللقطات التاريخية العامة',
+        noSnapshotsYet: 'زامن القناة عبر عدة أيام لبناء منحنى النمو التاريخي.',
+        syncRunsTitle: 'سجل عمليات المزامنة',
+        generateInsightsBtn: 'توليد رؤى الأنماط العامة بالذكاء الاصطناعي',
+        generatingInsights: 'جارٍ تحليل الأنماط العامة...',
+        insightsTitle: 'رؤى الأنماط العامة بالذكاء الاصطناعي (استشاري)',
+        titlePatterns: 'أنماط العناوين المُلاحظة',
+        recurringTopics: 'المواضيع العامة المتكررة',
+        cadenceAssessment: 'تقييم وتيرة النشر',
+        strategicTakeaways: 'توصيات استراتيجية',
+        compareOwnChannel: 'قناتك (البيانات العامة)',
+        compareOwnBadge: 'قناتك',
+        compareCompBadge: 'منافس',
+        colChannel: 'القناة',
+        colSubscribers: 'المشتركون',
+        colTotalViews: 'إجمالي المشاهدات',
+        colVideos: 'الفيديوهات',
+        colUploads30d: 'رفوعات (30 يوم)',
+        colAvgViews: 'متوسط المشاهدات الحديثة',
+        colAvgLikes: 'متوسط الإعجابات',
+        colAvgComments: 'متوسط التعليقات',
+        statusLabels: {
+          ACTIVE: 'نشط',
+          PAUSED: 'متوقف مؤقتاً',
+          SYNC_ERROR: 'خطأ مزامنة',
+          NOT_FOUND: 'غير موجود',
         },
       },
     },

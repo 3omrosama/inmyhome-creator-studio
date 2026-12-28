@@ -4,6 +4,7 @@ import { YOUTUBE_API_BASES, YOUTUBE_MONETARY_SCOPE } from './config.ts';
 import {
   classifyGoogleApiError,
   YouTubeApiError,
+  YouTubeOAuthError,
   YouTubeTokenRevokedError,
 } from './errors.ts';
 import { youtubeOAuthService, type YouTubeOAuthService } from './oauth.service.ts';
@@ -49,6 +50,12 @@ export interface ParsedVideoMetricRow {
   estimatedRevenueUsd: number | null;
   revenueAvailability: YouTubeMetricAvailability;
   metricAvailability: MetricAvailabilityMap;
+}
+
+export interface ParsedRetentionPointRow {
+  elapsedVideoTimeRatio: number;
+  audienceWatchRatio: number | null;
+  relativeRetentionPerformance: number | null;
 }
 
 export interface YouTubeAnalyticsApiClientDeps {
@@ -125,9 +132,19 @@ export class YouTubeAnalyticsApiClient {
     endDate: string;
     dimensions: string;
     metrics: string[];
+    filters?: string;
     sort?: string;
     maxResults?: number;
   }): Promise<{ payload: AnalyticsApiResponse; grantedScopes: string[] }> {
+    const accountId = params.ctx.accountId;
+    if (!accountId) {
+      throw new YouTubeOAuthError(
+        'ACCOUNT_REQUIRED',
+        'YouTube Analytics API v2 requires an authenticated OAuth account.',
+        'unauthorized_scope',
+        401,
+      );
+    }
     let lastScopes: string[] = [];
 
     const payload = await executeWithRetry<AnalyticsApiResponse>(async () => {
@@ -137,13 +154,14 @@ export class YouTubeAnalyticsApiClient {
       url.searchParams.set('endDate', params.endDate);
       url.searchParams.set('dimensions', params.dimensions);
       url.searchParams.set('metrics', params.metrics.join(','));
+      if (params.filters) url.searchParams.set('filters', params.filters);
       if (params.sort) url.searchParams.set('sort', params.sort);
       if (params.maxResults) url.searchParams.set('maxResults', String(params.maxResults));
 
       const executeHttp = async (forceRefresh: boolean): Promise<Response> => {
         const tokenInfo = await this.oauthService.getValidAccessToken(
           params.ctx.workspaceId,
-          params.ctx.accountId,
+          accountId,
           { forceRefresh },
         );
         lastScopes = tokenInfo.grantedScopes;
@@ -190,7 +208,7 @@ export class YouTubeAnalyticsApiClient {
       });
 
       if (res.status === 401) {
-        throw new YouTubeTokenRevokedError(params.ctx.accountId);
+        throw new YouTubeTokenRevokedError(accountId);
       }
 
       throw classified;
@@ -212,10 +230,19 @@ export class YouTubeAnalyticsApiClient {
     payload: AnalyticsApiResponse;
     revenueDefaultAvailability: YouTubeMetricAvailability;
   }> {
+    const accountId = params.ctx.accountId;
+    if (!accountId) {
+      throw new YouTubeOAuthError(
+        'ACCOUNT_REQUIRED',
+        'YouTube Analytics API v2 requires an authenticated OAuth account.',
+        'unauthorized_scope',
+        401,
+      );
+    }
     // Check currently granted OAuth scopes before requesting monetary metrics
     const { grantedScopes } = await this.oauthService.getValidAccessToken(
       params.ctx.workspaceId,
-      params.ctx.accountId,
+      accountId,
     );
     const hasMonetaryScope =
       Boolean(params.includeMonetary) && grantedScopes.includes(YOUTUBE_MONETARY_SCOPE);
@@ -415,6 +442,64 @@ export class YouTubeAnalyticsApiClient {
     }
 
     return parsed;
+  }
+
+  /**
+   * Fetches official YouTube Analytics API v2 audience retention curve for a single owned video.
+   * Uses `dimensions=elapsedVideoTimeRatio`, `metrics=audienceWatchRatio,relativeRetentionPerformance`,
+   * and `filters=video==<youtubeVideoId>;audienceType==ORGANIC` per official Google API specification.
+   * Never fabricates missing points or timestamps.
+   */
+  async fetchVideoRetentionReport(
+    ctx: YouTubeApiRequestContext,
+    params: {
+      youtubeChannelId: string;
+      youtubeVideoId: string;
+      startDate: string;
+      endDate: string;
+      audienceType?: 'ORGANIC' | 'AD_INSTREAM' | 'AD_INDISPLAY';
+    },
+  ): Promise<ParsedRetentionPointRow[]> {
+    const audienceType = params.audienceType ?? 'ORGANIC';
+    const { payload } = await this.queryReports({
+      ctx,
+      youtubeChannelId: params.youtubeChannelId,
+      startDate: params.startDate,
+      endDate: params.endDate,
+      dimensions: 'elapsedVideoTimeRatio',
+      metrics: ['audienceWatchRatio', 'relativeRetentionPerformance'],
+      filters: `video==${params.youtubeVideoId};audienceType==${audienceType}`,
+      sort: 'elapsedVideoTimeRatio',
+    });
+
+    const headerIdx = this.buildHeaderIndex(payload.columnHeaders);
+    const ratioIdx = headerIdx.get('elapsedVideoTimeRatio');
+    if (ratioIdx === undefined) {
+      return [];
+    }
+    const watchIdx = headerIdx.get('audienceWatchRatio');
+    const relativeIdx = headerIdx.get('relativeRetentionPerformance');
+
+    const points: ParsedRetentionPointRow[] = [];
+    for (const row of payload.rows ?? []) {
+      const ratioParsed = parseNumericCell(row, ratioIdx);
+      if (ratioParsed.value === null) continue;
+      if (ratioParsed.value < 0 || ratioParsed.value > 1) continue;
+
+      const watchParsed = parseNumericCell(row, watchIdx);
+      const relParsed = parseNumericCell(row, relativeIdx);
+
+      points.push({
+        elapsedVideoTimeRatio: Number(ratioParsed.value.toFixed(4)),
+        audienceWatchRatio:
+          watchParsed.value !== null ? Number(watchParsed.value.toFixed(4)) : null,
+        relativeRetentionPerformance:
+          relParsed.value !== null ? Number(relParsed.value.toFixed(4)) : null,
+      });
+    }
+
+    points.sort((a, b) => a.elapsedVideoTimeRatio - b.elapsedVideoTimeRatio);
+    return points;
   }
 }
 

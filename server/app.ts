@@ -43,7 +43,26 @@ import {
   youtubeRepository,
   type YouTubeRepository,
 } from './repositories/youtube.repository.ts';
+import { enqueueCommentsAnalyzeBatchJob } from './ai/worker.ts';
+import {
+  channelAnalyticsService,
+  type ChannelAnalyticsService,
+} from './analytics/analytics.service.ts';
+import {
+  audienceRetentionService,
+  type AudienceRetentionService,
+} from './analytics/retention.service.ts';
+import {
+  CommentsIntelligenceService,
+} from './intelligence/comments-intelligence.service.ts';
+import {
+  competitorService,
+  type CompetitorService,
+} from './intelligence/competitor.service.ts';
 import { createAiContentRouter } from './routes/ai-content.routes.ts';
+import { createAnalyticsRouter } from './routes/analytics.routes.ts';
+import { createCommentsIntelligenceRouter } from './routes/comments-intelligence.routes.ts';
+import { createCompetitorRouter } from './routes/competitor.routes.ts';
 import { createContentDraftsRouter } from './routes/content-drafts.routes.ts';
 import { createYouTubeRouter } from './routes/youtube.routes.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
@@ -84,6 +103,10 @@ export interface AppDependencies {
   youtubeOAuth?: YouTubeOAuthService;
   youtubeQuota?: YouTubeQuotaService;
   youtubeOrchestrator?: YouTubeSyncOrchestrator;
+  analyticsService?: ChannelAnalyticsService;
+  retentionService?: AudienceRetentionService;
+  commentsIntelligenceService?: CommentsIntelligenceService;
+  competitorService?: CompetitorService;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
   rateLimiter?: typeof consumeRateLimit;
@@ -138,6 +161,20 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   const ytOAuth = overrides.youtubeOAuth ?? youtubeOAuthService;
   const ytQuota = overrides.youtubeQuota ?? youtubeQuotaService;
   const ytOrchestrator = overrides.youtubeOrchestrator ?? youtubeSyncOrchestrator;
+  const analyticsSvc = overrides.analyticsService ?? channelAnalyticsService;
+  const retentionSvc = overrides.retentionService ?? audienceRetentionService;
+  const commentsIntelSvc =
+    overrides.commentsIntelligenceService ??
+    new CommentsIntelligenceService({
+      youtubeRepo: ytRepo,
+      orchestrator,
+      draftRepo,
+      auditRepo: authDeps.auditRepo,
+      queueDispatcher: {
+        enqueueCommentsAnalyzeJob: (payload) => enqueueCommentsAnalyzeBatchJob(payload),
+      },
+    });
+  const competitorSvc = overrides.competitorService ?? competitorService;
   const dbHealthCheck = overrides.checkDb ?? checkDatabaseHealth;
   const redisHealthCheck = overrides.checkRedis ?? checkRedisHealth;
   const requireAuth = createRequireAuthMiddleware(authDeps);
@@ -385,9 +422,9 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
 
         sendOk(res, {
           phase: {
-            currentPhase: 3,
+            currentPhase: 4,
             totalPhases: 7,
-            implementedModulesCount: 12,
+            implementedModulesCount: 14,
             totalModulesCount: 21,
           },
           infrastructure: {
@@ -831,6 +868,34 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
       requireAuth,
       draftRepo,
       auditRepo: authDeps.auditRepo,
+    }),
+  );
+
+  // ============================================================================
+  // Phase 4: Advanced Analytics, Retention, Comments & Competitor Intelligence
+  // ============================================================================
+  app.use(
+    '/api/v1/analytics',
+    createAnalyticsRouter({
+      requireAuth,
+      analyticsService: analyticsSvc,
+      retentionService: retentionSvc,
+    }),
+  );
+
+  app.use(
+    '/api/v1/intelligence/comments',
+    createCommentsIntelligenceRouter({
+      requireAuth,
+      service: commentsIntelSvc,
+    }),
+  );
+
+  app.use(
+    '/api/v1/intelligence/competitors',
+    createCompetitorRouter({
+      requireAuth,
+      service: competitorSvc,
     }),
   );
 

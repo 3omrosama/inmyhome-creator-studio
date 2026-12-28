@@ -220,7 +220,7 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 9,
     domain: 'intelligence',
     icon: Activity,
-    status: 'planned',
+    status: 'implemented',
     phase: 4,
     capabilities: {
       en: [
@@ -248,7 +248,7 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 10,
     domain: 'intelligence',
     icon: Clapperboard,
-    status: 'planned',
+    status: 'implemented',
     phase: 4,
     capabilities: {
       en: [

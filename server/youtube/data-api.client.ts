@@ -19,8 +19,9 @@ import {
 
 export interface YouTubeApiRequestContext {
   workspaceId: string;
-  accountId: string;
+  accountId?: string | null;
   channelId?: string | null;
+  publicApiKey?: string | null;
 }
 
 export interface YouTubeChannelApiItem {
@@ -200,15 +201,36 @@ export class YouTubeDataApiClient {
       }
 
       const executeHttp = async (forceRefresh: boolean): Promise<Response> => {
-        const { accessToken } = await this.oauthService.getValidAccessToken(
-          params.ctx.workspaceId,
-          params.ctx.accountId,
-          { forceRefresh },
-        );
-        return this.fetchFn(url.toString(), {
+        if (params.ctx.accountId) {
+          const { accessToken } = await this.oauthService.getValidAccessToken(
+            params.ctx.workspaceId,
+            params.ctx.accountId,
+            { forceRefresh },
+          );
+          return this.fetchFn(url.toString(), {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              Accept: 'application/json',
+            },
+          });
+        }
+        const apiKey = params.ctx.publicApiKey?.trim() || process.env.YOUTUBE_DATA_API_KEY?.trim();
+        if (!apiKey) {
+          throw new YouTubeBaseError({
+            message:
+              'No connected YouTube OAuth account or YOUTUBE_DATA_API_KEY is available to query the official YouTube Data API v3.',
+            code: 'YOUTUBE_PUBLIC_API_UNAVAILABLE',
+            category: 'config_missing',
+            httpStatus: 503,
+            retryable: false,
+          });
+        }
+        const keyUrl = new URL(url.toString());
+        keyUrl.searchParams.set('key', apiKey);
+        return this.fetchFn(keyUrl.toString(), {
           method: 'GET',
           headers: {
-            Authorization: `Bearer ${accessToken}`,
             Accept: 'application/json',
           },
         });
@@ -216,8 +238,8 @@ export class YouTubeDataApiClient {
 
       let res = await executeHttp(false);
 
-      // Single forced token refresh retry on 401 before failing
-      if (res.status === 401) {
+      // Single forced token refresh retry on 401 before failing (OAuth mode only)
+      if (res.status === 401 && params.ctx.accountId) {
         const units = await this.quotaService.recordCall({
           workspaceId: params.ctx.workspaceId,
           channelId: params.ctx.channelId ?? null,
@@ -282,7 +304,7 @@ export class YouTubeDataApiClient {
         });
       }
 
-      if (res.status === 401) {
+      if (res.status === 401 && params.ctx.accountId) {
         throw new YouTubeTokenRevokedError(params.ctx.accountId);
       }
 
@@ -316,6 +338,30 @@ export class YouTubeDataApiClient {
       query: {
         part: 'snippet,contentDetails,statistics',
         id: youtubeChannelId,
+      },
+    });
+    return {
+      channel: data.items?.[0] ?? null,
+      quotaUnitsUsed,
+    };
+  }
+
+  /**
+   * Resolves a public YouTube channel by `@handle` using official `channels.list?forHandle=...` (1 quota unit).
+   * Avoids `search.list` (100 units) entirely.
+   */
+  async fetchChannelByHandle(
+    ctx: YouTubeApiRequestContext,
+    handle: string,
+  ): Promise<{ channel: YouTubeChannelApiItem | null; quotaUnitsUsed: number }> {
+    const normalized = handle.startsWith('@') ? handle : `@${handle}`;
+    const { data, quotaUnitsUsed } = await this.requestJson<{ items?: YouTubeChannelApiItem[] }>({
+      ctx,
+      operation: 'channels.list',
+      path: '/channels',
+      query: {
+        part: 'snippet,contentDetails,statistics',
+        forHandle: normalized,
       },
     });
     return {

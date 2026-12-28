@@ -10,11 +10,11 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   'seo-assistant': '/ai/seo-studio',
   'ai-history': '/ai/history',
   'draft-library': '/content/drafts',
-  'channel-analytics': '/analytics',
+  'channel-analytics': '/analytics/overview',
   'audience-retention': '/analytics/retention',
   'competitor-intelligence': '/intelligence/competitors',
   'content-calendar': '/production/calendar',
-  'comments-intelligence': '/comments',
+  'comments-intelligence': '/intelligence/comments',
   'video-processing': '/production/video-processing',
   'shorts-discovery': '/production/shorts',
   'chapters-generator': '/production/chapters',
@@ -37,6 +37,9 @@ const EXTRA_ALIASES: Record<string, ModuleId> = {
   '/ai/hooks': 'hook-generator',
   '/ai/seo': 'seo-assistant',
   '/drafts': 'draft-library',
+  '/analytics': 'channel-analytics',
+  '/analytics/videos': 'channel-analytics',
+  '/comments': 'comments-intelligence',
   '/settings': 'application-settings',
 };
 
@@ -58,7 +61,7 @@ export function resolveModuleFromPath(pathname: string): ModuleId {
   const alias = EXTRA_ALIASES[normalized];
   if (alias) return alias;
 
-  // Nested draft detail route e.g. /content/drafts/:id
+  // Nested Phase 3 routes
   if (normalized.startsWith('/content/drafts/')) {
     return 'draft-library';
   }
@@ -67,6 +70,17 @@ export function resolveModuleFromPath(pathname: string): ModuleId {
   }
   if (normalized.startsWith('/ai/history/')) {
     return 'ai-history';
+  }
+
+  // Nested Phase 4 routes
+  if (normalized.startsWith('/analytics/videos/')) {
+    return 'channel-analytics';
+  }
+  if (normalized.startsWith('/analytics/retention/')) {
+    return 'audience-retention';
+  }
+  if (normalized.startsWith('/intelligence/competitors/')) {
+    return 'competitor-intelligence';
   }
 
   return 'dashboard';
@@ -78,4 +92,21 @@ export function extractNestedIdFromPath(pathname: string, prefix: string): strin
   const rest = normalized.slice(prefix.length + 1);
   if (!rest || rest.includes('/')) return null;
   return decodeURIComponent(rest);
+}
+
+export type AnalyticsSubView = 'overview' | 'videos' | 'video-detail';
+
+export function resolveAnalyticsSubViewFromPath(pathname: string): {
+  subView: AnalyticsSubView;
+  videoId: string | null;
+} {
+  const normalized = normalizePathname(pathname);
+  const videoId = extractNestedIdFromPath(normalized, '/analytics/videos');
+  if (videoId) {
+    return { subView: 'video-detail', videoId };
+  }
+  if (normalized === '/analytics/videos') {
+    return { subView: 'videos', videoId: null };
+  }
+  return { subView: 'overview', videoId: null };
 }

@@ -653,4 +653,463 @@ export interface AiExecutionEnvelope<T> {
   version?: ContentDraftVersionItem;
 }
 
+// ============================================================================
+// Phase 4: Advanced Analytics & Intelligence Engine Types
+// ============================================================================
+
+export type Phase4AvailabilityStatus =
+  | 'AVAILABLE'
+  | 'NO_DATA'
+  | 'NOT_CONNECTED'
+  | 'NOT_AUTHORIZED'
+  | 'NOT_SUPPORTED'
+  | 'PENDING'
+  | 'FAILED';
+
+export type DataFreshness = 'fresh' | 'stale' | 'never_synced';
+export type AnalyticsDatePreset = '7d' | '28d' | '90d' | '365d' | 'custom';
+
+export interface AnalyticsMetricCard {
+  key: string;
+  value: number | null;
+  unit: 'count' | 'minutes' | 'seconds' | 'percent' | 'usd';
+  aggregation: 'sum' | 'average' | 'net';
+  availability: Phase4AvailabilityStatus;
+  previousValue: number | null;
+  previousAvailability: Phase4AvailabilityStatus;
+  deltaAbsolute: number | null;
+  deltaPct: number | null;
+  comparisonNote?: string;
+}
+
+export interface VideoAnalyticsListItem {
+  videoId: string;
+  youtubeVideoId: string;
+  channelId: string;
+  title: string;
+  thumbnailUrl: string | null;
+  publishedAt: string | null;
+  durationSec: number | null;
+  privacyStatus: string | null;
+  availabilityStatus: string;
+  rangeViews: number | null;
+  lifetimeViews: number | null;
+  estimatedMinutesWatched: number | null;
+  averageViewDurationSec: number | null;
+  averageViewPercentage: number | null;
+  subscribersGained: number | null;
+  subscribersLost: number | null;
+  netSubscribers: number | null;
+  estimatedRevenueUsd: number | null;
+  revenueAvailability: Phase4AvailabilityStatus;
+  hasRetentionReport: boolean;
+}
+
+export interface ChannelAnalyticsOverview {
+  channel: {
+    id: string;
+    youtubeChannelId: string;
+    title: string;
+    handle: string | null;
+    thumbnailUrl: string | null;
+    connectionStatus: string;
+    analyticsSyncedAt: string | null;
+  } | null;
+  availability: Phase4AvailabilityStatus;
+  freshness: DataFreshness;
+  lastSyncedAt: string | null;
+  range: {
+    preset: AnalyticsDatePreset;
+    startDate: string;
+    endDate: string;
+    daysInRange: number;
+    previousStartDate: string;
+    previousEndDate: string;
+  };
+  daysWithData: number;
+  previousDaysWithData: number;
+  metrics: {
+    views: AnalyticsMetricCard;
+    estimatedMinutesWatched: AnalyticsMetricCard;
+    averageViewDurationSec: AnalyticsMetricCard;
+    averageViewPercentage: AnalyticsMetricCard;
+    subscribersGained: AnalyticsMetricCard;
+    subscribersLost: AnalyticsMetricCard;
+    netSubscribers: AnalyticsMetricCard;
+    estimatedRevenueUsd: AnalyticsMetricCard;
+  };
+  topVideos: VideoAnalyticsListItem[];
+  honestyNote: string;
+}
+
+export interface AnalyticsTimeseriesPoint {
+  metricDate: string;
+  views: number | null;
+  estimatedMinutesWatched: number | null;
+  averageViewDurationSec: number | null;
+  averageViewPercentage: number | null;
+  subscribersGained: number | null;
+  subscribersLost: number | null;
+  netSubscribers: number | null;
+  estimatedRevenueUsd: number | null;
+  revenueAvailability: Phase4AvailabilityStatus;
+}
+
+export interface AnalyticsTimeseries {
+  channelId: string | null;
+  availability: Phase4AvailabilityStatus;
+  freshness: DataFreshness;
+  lastSyncedAt: string | null;
+  startDate: string;
+  endDate: string;
+  points: AnalyticsTimeseriesPoint[];
+}
+
+export interface VideoAnalyticsDetail {
+  video: {
+    id: string;
+    youtubeVideoId: string;
+    channelId: string;
+    channelTitle: string;
+    title: string;
+    description: string;
+    thumbnailUrl: string | null;
+    publishedAt: string | null;
+    durationIso: string | null;
+    durationSec: number | null;
+    privacyStatus: string | null;
+    lifetimeViews: number | null;
+    lifetimeLikes: number | null;
+    lifetimeComments: number | null;
+    availabilityStatus: string;
+    lastSyncedAt: string;
+  };
+  availability: Phase4AvailabilityStatus;
+  freshness: DataFreshness;
+  lastSyncedAt: string | null;
+  range: {
+    startDate: string;
+    endDate: string;
+  };
+  summary: {
+    daysWithData: number;
+    views: AnalyticsMetricCard;
+    estimatedMinutesWatched: AnalyticsMetricCard;
+    averageViewDurationSec: AnalyticsMetricCard;
+    averageViewPercentage: AnalyticsMetricCard;
+    subscribersGained: AnalyticsMetricCard;
+    subscribersLost: AnalyticsMetricCard;
+    netSubscribers: AnalyticsMetricCard;
+    estimatedRevenueUsd: AnalyticsMetricCard;
+  };
+  daily: AnalyticsTimeseriesPoint[];
+  retentionAvailability: Phase4AvailabilityStatus;
+}
+
+export interface VideoRetentionPoint {
+  elapsedVideoTimeRatio: number;
+  elapsedPercent: number;
+  estimatedElapsedSec: number | null;
+  audienceWatchRatio: number | null;
+  audienceWatchPct: number | null;
+  relativeRetentionPerformance: number | null;
+}
+
+export interface VideoRetentionReport {
+  video: {
+    id: string;
+    youtubeVideoId: string;
+    channelId: string;
+    channelTitle: string;
+    title: string;
+    thumbnailUrl: string | null;
+    publishedAt: string | null;
+    durationSec: number | null;
+  };
+  audienceType: string;
+  availabilityStatus: Phase4AvailabilityStatus;
+  availabilityReason: string;
+  startDate: string | null;
+  endDate: string | null;
+  syncedAt: string | null;
+  freshness: DataFreshness;
+  summary: {
+    pointCount: number;
+    introRetentionPct: number | null;
+    medianWatchPct: number | null;
+    endRetentionPct: number | null;
+    steepestDropElapsedPct: number | null;
+    steepestDropEstimatedSec: number | null;
+    steepestDropDeltaPct: number | null;
+  };
+  points: VideoRetentionPoint[];
+  lastErrorCode: string | null;
+  lastErrorMessageSafe: string | null;
+}
+
+export interface VideoRetentionInsights {
+  videoId: string;
+  generatedAt: string;
+  providerId: AiProviderId;
+  model: string;
+  runId: string;
+  observedData: {
+    pointCount: number;
+    durationSec: number | null;
+    introRetentionPct: number | null;
+    medianWatchPct: number | null;
+    endRetentionPct: number | null;
+    steepestDropElapsedPct: number | null;
+    steepestDropEstimatedSec: number | null;
+    steepestDropDeltaPct: number | null;
+    notableDrops: Array<{
+      fromElapsedPct: number;
+      toElapsedPct: number;
+      fromWatchPct: number;
+      toWatchPct: number;
+      deltaPct: number;
+      estimatedSec: number | null;
+    }>;
+  };
+  aiInterpretation: {
+    headline: string;
+    pacingDiagnosis: string;
+    dropOffHypotheses: string[];
+    strengthsObserved: string[];
+  };
+  suggestedActions: Array<{
+    priority: 'high' | 'medium' | 'low';
+    area: string;
+    action: string;
+    rationale: string;
+  }>;
+  disclaimer: string;
+}
+
+export type CommentSentiment = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED' | 'UNKNOWN';
+export type SpamRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'UNKNOWN';
+export type CommentAnalysisJobStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'PARTIAL';
+
+export interface CommentAnalysisRecord {
+  id: string;
+  commentId: string;
+  youtubeCommentId: string;
+  videoId: string;
+  youtubeVideoId: string;
+  videoTitle: string;
+  authorDisplayName: string | null;
+  textDisplay: string;
+  likeCount: number;
+  publishedAt: string | null;
+  analysisVersion: number;
+  sentiment: CommentSentiment;
+  sentimentConfidence: number | null;
+  detectedLanguage: string | null;
+  isQuestion: boolean;
+  questionText: string | null;
+  contentOpportunity: string | null;
+  spamRisk: SpamRiskLevel;
+  spamReason: string | null;
+  keyTopics: string[];
+  summary: string | null;
+  analyzedAt: string;
+}
+
+export interface CommentTopicCluster {
+  id: string;
+  normalizedKey: string;
+  label: string;
+  summary: string | null;
+  sampleQuestion: string | null;
+  commentCount: number;
+  positiveCount: number;
+  neutralCount: number;
+  negativeCount: number;
+  mixedCount: number;
+  firstObservedAt: string | null;
+  lastObservedAt: string | null;
+  sampleComments: Array<{
+    commentId: string;
+    videoTitle: string;
+    textSnippet: string;
+    sentiment: CommentSentiment;
+    publishedAt: string | null;
+  }>;
+}
+
+export interface CommentAnalysisJob {
+  id: string;
+  workspaceId: string;
+  channelId: string;
+  videoId: string | null;
+  status: CommentAnalysisJobStatus;
+  analysisVersion: number;
+  forceReanalyze: boolean;
+  totalComments: number;
+  processedComments: number;
+  failedComments: number;
+  queueJobId: string | null;
+  errorCode: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommentsIntelligenceSummary {
+  channelId: string | null;
+  videoId: string | null;
+  availability: Phase4AvailabilityStatus;
+  readOnly: true;
+  totalSyncedComments: number;
+  analyzedComments: number;
+  unanalyzedComments: number;
+  sentimentBreakdown: {
+    positive: number;
+    neutral: number;
+    negative: number;
+    mixed: number;
+    unknown: number;
+  };
+  questionCount: number;
+  topicClusterCount: number;
+  spamRiskBreakdown: {
+    low: number;
+    medium: number;
+    high: number;
+    unknown: number;
+  };
+  languageBreakdown: Array<{ language: string; count: number }>;
+  latestJob: CommentAnalysisJob | null;
+  lastAnalyzedAt: string | null;
+}
+
+export type CompetitorTrackingStatus = 'ACTIVE' | 'PAUSED' | 'SYNC_ERROR' | 'NOT_FOUND';
+
+export interface CompetitorChannel {
+  id: string;
+  workspaceId: string;
+  youtubeChannelId: string;
+  handle: string | null;
+  canonicalUrl: string;
+  title: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+  country: string | null;
+  publishedAt: string | null;
+  uploadsPlaylistId: string | null;
+  subscriberCount: number | null;
+  subscriberCountExact: string | null;
+  hiddenSubscriberCount: boolean;
+  viewCount: number | null;
+  viewCountExact: string | null;
+  videoCount: number | null;
+  notes: string | null;
+  tags: string[];
+  status: CompetitorTrackingStatus;
+  availabilityStatus: Phase4AvailabilityStatus;
+  lastSyncedAt: string | null;
+  lastSyncErrorCode: string | null;
+  lastSyncErrorMessageSafe: string | null;
+  trackedVideosCount: number;
+  snapshotsCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompetitorSnapshot {
+  id: string;
+  competitorId: string;
+  snapshotDate: string;
+  subscriberCount: number | null;
+  hiddenSubscriberCount: boolean;
+  viewCount: number | null;
+  videoCount: number | null;
+  recentAvgViews: number | null;
+  recentAvgLikes: number | null;
+  recentAvgComments: number | null;
+  uploadsLast30d: number | null;
+  capturedAt: string;
+}
+
+export interface CompetitorVideo {
+  id: string;
+  competitorId: string;
+  youtubeVideoId: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string | null;
+  publishedAt: string | null;
+  durationIso: string | null;
+  durationSec: number | null;
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+  tags: string[];
+  categoryId: string | null;
+  lastSyncedAt: string;
+}
+
+export interface CompetitorSyncRun {
+  id: string;
+  competitorId: string;
+  status: string;
+  queueJobId: string | null;
+  itemsProcessed: number;
+  quotaUnitsUsed: number;
+  errorCode: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface CompetitorComparisonRow {
+  entityType: 'OWN_CHANNEL' | 'COMPETITOR';
+  id: string;
+  youtubeChannelId: string;
+  title: string;
+  handle: string | null;
+  thumbnailUrl: string | null;
+  subscriberCount: number | null;
+  hiddenSubscriberCount: boolean;
+  viewCount: number | null;
+  videoCount: number | null;
+  recentVideoSampleSize: number;
+  uploadsLast30d: number | null;
+  recentAvgViews: number | null;
+  recentAvgLikes: number | null;
+  recentAvgComments: number | null;
+  lastSyncedAt: string | null;
+}
+
+export interface CompetitorComparison {
+  publicMetricsOnlyNotice: string;
+  ownChannel: CompetitorComparisonRow | null;
+  competitors: CompetitorComparisonRow[];
+}
+
+export interface CompetitorAiInsights {
+  competitorId: string;
+  generatedAt: string;
+  providerId: AiProviderId;
+  model: string;
+  runId: string;
+  groundedVideoCount: number;
+  observedPublicMetrics: {
+    subscriberCount: number | null;
+    hiddenSubscriberCount: boolean;
+    videoCount: number | null;
+    uploadsLast30d: number | null;
+    recentAvgViews: number | null;
+  };
+  titlePatterns: string[];
+  recurringTopics: string[];
+  cadenceAssessment: string;
+  strategicTakeaways: string[];
+  disclaimer: string;
+}
+
+
 

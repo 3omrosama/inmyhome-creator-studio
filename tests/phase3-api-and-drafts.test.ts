@@ -170,13 +170,13 @@ describe('Phase 3 — AI Content & Draft Library HTTP API Integration', () => {
     const { app, aiStore } = buildTestApp();
     const token = await bootstrapAndGetToken(app);
 
-    // System overview reports Phase 3 accurately
+    // System overview reports current platform phase accurately
     const overview = await request(app)
       .get('/api/v1/system/overview')
       .set('Authorization', `Bearer ${token}`);
     expect(overview.status).toBe(200);
-    expect(overview.body.data.phase.currentPhase).toBe(3);
-    expect(overview.body.data.phase.implementedModulesCount).toBe(12);
+    expect(overview.body.data.phase.currentPhase).toBe(4);
+    expect(overview.body.data.phase.implementedModulesCount).toBe(14);
 
     // 1. Generate script with auto-save draft
     const genRes = await request(app)
