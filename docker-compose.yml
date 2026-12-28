@@ -1,5 +1,7 @@
 # ==============================================================================
 # NDS Creator Studio — Self-Hosted Production Docker Compose Architecture
+# Independent containers: app, postgres (PostgreSQL 16), redis (Redis 7).
+# PostgreSQL (5432) and Redis (6379) remain private on nds_internal network.
 # Configuration is loaded exclusively from an external .env file.
 # ==============================================================================
 
@@ -10,28 +12,30 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nds_creator_studio}
       POSTGRES_USER: ${POSTGRES_USER:-nds_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nds_app} -d ${POSTGRES_DB:-nds_creator_studio}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 6
+      start_period: 10s
     networks:
       - nds_internal
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
     volumes:
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 6
+      start_period: 5s
     networks:
       - nds_internal
 
@@ -41,7 +45,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "${PORT:-3000}:3000"
+      - "${APP_PORT:-3000}:3000"
     env_file:
       - .env
     environment:
@@ -50,6 +54,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-nds_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nds_creator_studio}?schema=public
       REDIS_URL: redis://redis:6379
       MEDIA_STORAGE_PATH: /data/media
+      RUN_MIGRATIONS_ON_START: ${RUN_MIGRATIONS_ON_START:-true}
     volumes:
       - media_storage:/data/media
     depends_on:
@@ -58,10 +63,12 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/v1/health/live || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/v1/health/ready || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 30s
+    stop_grace_period: 15s
     networks:
       - nds_internal
 

@@ -83,6 +83,13 @@ export default function App() {
         skipAuth: true,
       });
       setAuthStatus(status);
+      // Attempt silent cookie-backed session restoration (survives refreshes & server restarts)
+      try {
+        const me = await apiRequest<{ user: SessionUser }>('/api/v1/auth/me');
+        setUser(me.user);
+      } catch {
+        setUser(null);
+      }
     } catch (err) {
       setBootError(err instanceof Error ? err.message : 'Unable to reach NDS Creator Studio API.');
     }
@@ -92,8 +99,8 @@ export default function App() {
     void fetchAuthStatus();
   }, [fetchAuthStatus]);
 
-  const handleAuthenticated = (token: string, authedUser: SessionUser) => {
-    setSessionToken(token);
+  const handleAuthenticated = (token: string, authedUser: SessionUser, csrfToken?: string) => {
+    setSessionToken(token, csrfToken);
     setUser(authedUser);
   };
 

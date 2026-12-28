@@ -1,4 +1,8 @@
-import { appendAiUsage, getStore, mutateStore } from '../store.ts';
+import { aiRepository, type AiRepository } from '../repositories/ai.repository.ts';
+import {
+  workspaceRepository,
+  type WorkspaceRepository,
+} from '../repositories/workspace.repository.ts';
 import type { AiProviderId, AiTaskType, Locale } from '../types.ts';
 import {
   AnthropicPlannedAdapter,
@@ -8,10 +12,14 @@ import { GeminiProviderAdapter } from './adapters/gemini.ts';
 import { OpenAiProviderAdapter } from './adapters/openai.ts';
 import type { AiGenerationResponse, AiHealthResult, AiProviderAdapter } from './interface.ts';
 
-class AiOrchestrator {
+export class AiOrchestrator {
   private readonly adapters: Map<AiProviderId, AiProviderAdapter>;
+  private readonly aiRepo: AiRepository;
+  private readonly workspaceRepo: WorkspaceRepository;
 
-  constructor() {
+  constructor(deps?: { aiRepo?: AiRepository; workspaceRepo?: WorkspaceRepository }) {
+    this.aiRepo = deps?.aiRepo ?? aiRepository;
+    this.workspaceRepo = deps?.workspaceRepo ?? workspaceRepository;
     const list: AiProviderAdapter[] = [
       new GeminiProviderAdapter(),
       new OpenAiProviderAdapter(),
@@ -25,10 +33,12 @@ class AiOrchestrator {
     return this.adapters.get(providerId);
   }
 
-  listProviders() {
-    const store = getStore();
+  async listProviders(workspaceId?: string) {
+    const wsId = workspaceId ?? (await this.workspaceRepo.ensurePrimaryWorkspace()).workspaceId;
+    const states = await this.aiRepo.listProviderStates(wsId);
+
     return Array.from(this.adapters.values()).map((adapter) => {
-      const state = store.providers[adapter.providerId];
+      const state = states[adapter.providerId];
       return {
         providerId: adapter.providerId,
         displayName: adapter.displayName,
@@ -47,27 +57,22 @@ class AiOrchestrator {
     });
   }
 
-  async testProvider(providerId: AiProviderId): Promise<AiHealthResult> {
+  async testProvider(workspaceId: string, providerId: AiProviderId): Promise<AiHealthResult> {
     const adapter = this.adapters.get(providerId);
     if (!adapter) {
       throw new Error(`Unknown AI provider: ${providerId}`);
     }
-    const state = getStore().providers[providerId];
+    const state = await this.aiRepo.getProviderState(workspaceId, providerId);
     const model = state?.defaultModel || adapter.supportedModels[0]?.id || '';
     const result = await adapter.healthCheck(model);
-    const now = new Date().toISOString();
 
-    mutateStore((s) => {
-      const target = s.providers[providerId];
-      if (target) {
-        target.lastHealthCheckAt = now;
-        target.lastHealthStatus = result.ok ? 'healthy' : 'error';
-        target.lastHealthLatencyMs = result.latencyMs;
-        target.lastHealthMessage = result.message;
-      }
+    await this.aiRepo.recordProviderHealth(workspaceId, providerId, {
+      ok: result.ok,
+      latencyMs: result.latencyMs,
+      message: result.message,
     });
 
-    appendAiUsage({
+    await this.aiRepo.appendUsageLog(workspaceId, {
       providerId,
       model: result.model,
       taskType: 'connection_test',
@@ -83,14 +88,14 @@ class AiOrchestrator {
   }
 
   async executeRoutedPrompt(params: {
+    workspaceId: string;
     taskType: AiTaskType;
     prompt: string;
     locale: Locale;
     overrideProviderId?: AiProviderId;
     overrideModel?: string;
   }): Promise<AiGenerationResponse> {
-    const store = getStore();
-    const route = store.routes[params.taskType];
+    const route = await this.aiRepo.getTaskRoute(params.workspaceId, params.taskType);
     const providerId = params.overrideProviderId ?? route?.providerId ?? 'gemini';
     const adapter = this.adapters.get(providerId);
 
@@ -100,7 +105,7 @@ class AiOrchestrator {
     if (adapter.implementationStatus !== 'implemented') {
       throw new Error(`AI provider "${adapter.displayName}" is planned and not active yet.`);
     }
-    const providerState = store.providers[providerId];
+    const providerState = await this.aiRepo.getProviderState(params.workspaceId, providerId);
     if (!providerState?.enabled) {
       throw new Error(`AI provider "${adapter.displayName}" is currently disabled in AI Provider Settings.`);
     }
@@ -126,7 +131,7 @@ class AiOrchestrator {
         model,
       );
 
-      appendAiUsage({
+      await this.aiRepo.appendUsageLog(params.workspaceId, {
         providerId,
         model: result.model,
         taskType: params.taskType,
@@ -139,7 +144,7 @@ class AiOrchestrator {
 
       return result;
     } catch (error) {
-      appendAiUsage({
+      await this.aiRepo.appendUsageLog(params.workspaceId, {
         providerId,
         model,
         taskType: params.taskType,

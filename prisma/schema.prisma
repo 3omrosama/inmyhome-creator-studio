@@ -1,7 +1,8 @@
 // ==============================================================================
-// NDS Creator Studio — PostgreSQL Relational Schema Specification (Prisma)
-// Single-user ready on Day 1, architected with workspace_id & RBAC roles
-// for multi-user expansion without schema rewrites.
+// NDS Creator Studio — PostgreSQL Relational Schema (Prisma ORM)
+// Phase 1 Production Foundation: Users, Workspaces, Persistent Auth Sessions,
+// Encrypted AI Provider Configs, Task Routing, Usage Telemetry, Tamper-Evident
+// Hash-Chained Audit Logs, and Relational Placeholders for Phases 2-6.
 // ==============================================================================
 
 generator client {
@@ -36,6 +37,17 @@ enum AiProviderType {
   OPENAI
   ANTHROPIC
   CUSTOM_OPENAI_COMPAT
+}
+
+enum AiTaskTypeEnum {
+  content_ideation
+  script_writing
+  hook_generation_scoring
+  title_thumbnail_analysis
+  seo_optimization
+  comment_intelligence
+  chapters_generation
+  shorts_discovery
 }
 
 enum YouTubeAccountStatus {
@@ -106,31 +118,36 @@ model User {
   lastLoginAt     DateTime?
 
   memberships     WorkspaceMember[]
+  sessions        AuthSession[]
   approvals       ApprovalRecord[]
   auditLogs       AuditLog[]
 }
 
 model Workspace {
-  id                            String            @id @default(uuid())
-  name                          String
-  defaultLocale                 LocaleCode        @default(en)
-  defaultTheme                  ThemePreference   @default(dark)
-  timezone                      String            @default("UTC")
-  youtubeQuotaHardStopPct       Int               @default(85)
-  requireExplicitPublishApproval Boolean          @default(true)
-  invalidateApprovalOnEdit      Boolean           @default(true)
-  createdAt                     DateTime          @default(now())
-  updatedAt                     DateTime          @updatedAt
+  id                             String               @id @default(uuid())
+  slug                           String               @unique @default("primary")
+  name                           String
+  defaultLocale                  LocaleCode           @default(en)
+  defaultTheme                   ThemePreference      @default(dark)
+  timezone                       String               @default("UTC")
+  youtubeQuotaHardStopPct        Int                  @default(85)
+  requireExplicitPublishApproval Boolean              @default(true)
+  invalidateApprovalOnEdit       Boolean              @default(true)
+  createdAt                      DateTime             @default(now())
+  updatedAt                      DateTime             @updatedAt
 
-  members                       WorkspaceMember[]
-  youtubeAccounts               YouTubeAccount[]
-  youtubeChannels               YouTubeChannel[]
-  quotaLedger                   YouTubeQuotaLedger[]
-  aiProviders                   AiProviderConfig[]
-  contentProjects               ContentProject[]
-  mediaAssets                   MediaAsset[]
-  publishRequests               PublishRequest[]
-  auditLogs                     AuditLog[]
+  members                        WorkspaceMember[]
+  sessions                       AuthSession[]
+  youtubeAccounts                YouTubeAccount[]
+  youtubeChannels                YouTubeChannel[]
+  quotaLedger                    YouTubeQuotaLedger[]
+  aiProviders                    AiProviderConfig[]
+  aiTaskRoutes                   AiTaskRoute[]
+  aiUsageLogs                    AiUsageLog[]
+  contentProjects                ContentProject[]
+  mediaAssets                    MediaAsset[]
+  publishRequests                PublishRequest[]
+  auditLogs                      AuditLog[]
 }
 
 model WorkspaceMember {
@@ -146,13 +163,118 @@ model WorkspaceMember {
   @@unique([workspaceId, userId])
 }
 
+model AuthSession {
+  id            String    @id @default(uuid())
+  userId        String
+  workspaceId   String
+  tokenHash     String    @unique
+  csrfTokenHash String
+  ipAddress     String
+  userAgent     String    @default("")
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedReason String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model AiProviderConfig {
+  id                   String         @id @default(uuid())
+  workspaceId          String
+  providerType         AiProviderType
+  displayName          String
+  baseUrl              String?
+  apiKeyEnc            String?        // Optional AES-256-GCM ciphertext (external env vars preferred)
+  encryptionIv         String?
+  encryptionAuthTag    String?
+  encryptionKeyVersion Int            @default(1)
+  enabled              Boolean        @default(true)
+  defaultModel         String
+  lastHealthCheckAt    DateTime?
+  lastHealthStatus     String         @default("untested")
+  lastHealthLatencyMs  Int?
+  lastHealthMessage    String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  workspace            Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, providerType])
+}
+
+model AiTaskRoute {
+  id           String         @id @default(uuid())
+  workspaceId  String
+  taskType     AiTaskTypeEnum
+  providerType AiProviderType
+  model        String
+  updatedAt    DateTime       @updatedAt
+
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, taskType])
+}
+
+model AiUsageLog {
+  id           String         @id @default(uuid())
+  workspaceId  String
+  providerType AiProviderType
+  model        String
+  taskType     String
+  inputTokens  Int            @default(0)
+  outputTokens Int            @default(0)
+  totalTokens  Int            @default(0)
+  latencyMs    Int            @default(0)
+  status       String
+  errorMessage String?
+  createdAt    DateTime       @default(now())
+
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model AuditLog {
+  id           String    @id @default(uuid())
+  sequence     Int       @unique @default(autoincrement())
+  workspaceId  String
+  actorUserId  String?
+  actorEmail   String
+  action       String
+  resourceType String
+  resourceId   String
+  ipAddress    String
+  outcome      String
+  metadataJson Json
+  previousHash String
+  entryHash    String
+  createdAt    DateTime  @default(now())
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor        User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([action])
+  @@index([outcome])
+}
+
+// ==============================================================================
+// Phase 2-6 Relational Models (Schema Foundation Ready for Future Phases)
+// ==============================================================================
+
 model YouTubeAccount {
   id                   String               @id @default(uuid())
   workspaceId          String
   googleSubjectId      String
   email                String
-  accessTokenEnc       String               // AES-256-GCM ciphertext
-  refreshTokenEnc      String               // AES-256-GCM ciphertext
+  accessTokenEnc       String
+  refreshTokenEnc      String
   encryptionIv         String
   encryptionAuthTag    String
   encryptionKeyVersion Int                  @default(1)
@@ -206,41 +328,21 @@ model YouTubeQuotaLedger {
   @@index([workspaceId, quotaDate, bucket])
 }
 
-model AiProviderConfig {
-  id                   String         @id @default(uuid())
-  workspaceId          String
-  providerType         AiProviderType
-  displayName          String
-  baseUrl              String?
-  apiKeyEnc            String?        // Optional AES-256-GCM ciphertext (env vars preferred)
-  encryptionKeyVersion Int            @default(1)
-  enabled              Boolean        @default(true)
-  defaultModel         String
-  lastHealthCheckAt    DateTime?
-  lastHealthStatus     String         @default("untested")
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
-
-  workspace            Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-
-  @@unique([workspaceId, providerType])
-}
-
 model ContentProject {
-  id               String           @id @default(uuid())
-  workspaceId      String
-  channelId        String?
-  title            String
-  topic            String?
-  targetLanguage   LocaleCode       @default(en)
-  stage            ContentStage     @default(IDEA)
-  scheduledFor     DateTime?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id              String           @id @default(uuid())
+  workspaceId     String
+  channelId       String?
+  title           String
+  topic           String?
+  targetLanguage  LocaleCode       @default(en)
+  stage           ContentStage     @default(IDEA)
+  scheduledFor    DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
-  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  channel          YouTubeChannel?  @relation(fields: [channelId], references: [id], onDelete: SetNull)
-  publishRequests  PublishRequest[]
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel         YouTubeChannel?  @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  publishRequests PublishRequest[]
 }
 
 model MediaAsset {
@@ -290,7 +392,7 @@ model PublishRequest {
   payloadPublishAt     DateTime?
   videoAssetId         String
   thumbnailAssetId     String?
-  currentContentDigest String               // Canonical SHA-256 hash over payload + asset checksums
+  currentContentDigest String
   status               PublishRequestStatus @default(DRAFT)
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
@@ -307,7 +409,7 @@ model ApprovalRecord {
   publishRequestId      String
   approvedByUserId      String
   decision              ApprovalDecision
-  approvedContentDigest String           // Must equal PublishRequest.currentContentDigest to execute
+  approvedContentDigest String
   notes                 String?
   decidedAt             DateTime         @default(now())
   invalidatedAt         DateTime?
@@ -318,37 +420,17 @@ model ApprovalRecord {
 }
 
 model PublishExecution {
-  id                     String                 @id @default(uuid())
-  publishRequestId       String
-  approvalRecordId       String
-  idempotencyKey         String                 @unique // Structural guarantee against duplicate uploads
-  resumableUploadUriEnc  String?
-  bytesUploaded          BigInt                 @default(0)
-  youtubeVideoId         String?
-  status                 PublishExecutionStatus @default(LOCKED)
-  errorMessage           String?
-  startedAt              DateTime               @default(now())
-  completedAt            DateTime?
+  id                    String                 @id @default(uuid())
+  publishRequestId      String
+  approvalRecordId      String
+  idempotencyKey        String                 @unique
+  resumableUploadUriEnc String?
+  bytesUploaded         BigInt                 @default(0)
+  youtubeVideoId        String?
+  status                PublishExecutionStatus @default(LOCKED)
+  errorMessage          String?
+  startedAt             DateTime               @default(now())
+  completedAt           DateTime?
 
-  publishRequest         PublishRequest         @relation(fields: [publishRequestId], references: [id], onDelete: Cascade)
-}
-
-model AuditLog {
-  id           String    @id @default(uuid())
-  workspaceId  String
-  actorUserId  String?
-  actorEmail   String
-  action       String
-  resourceType String
-  resourceId   String
-  ipAddress    String
-  outcome      String
-  metadataJson Json
-  createdAt    DateTime  @default(now())
-
-  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  actor        User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-
-  @@index([workspaceId, createdAt])
-  @@index([action])
+  publishRequest        PublishRequest         @relation(fields: [publishRequestId], references: [id], onDelete: Cascade)
 }

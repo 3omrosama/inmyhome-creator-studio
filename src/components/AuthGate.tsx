@@ -10,7 +10,7 @@ interface AuthGateProps {
   theme: ThemeMode;
   onToggleLocale: () => void;
   onToggleTheme: () => void;
-  onAuthenticated: (token: string, user: SessionUser) => void;
+  onAuthenticated: (token: string, user: SessionUser, csrfToken?: string) => void;
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({
@@ -37,19 +37,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     setSubmitting(true);
     try {
       if (isBootstrap) {
-        const res = await apiRequest<{ token: string; user: SessionUser }>('/api/v1/auth/bootstrap', {
-          method: 'POST',
-          body: { email, displayName, password },
-          skipAuth: true,
-        });
-        onAuthenticated(res.token, res.user);
+        const res = await apiRequest<{ token: string; csrfToken?: string; user: SessionUser }>(
+          '/api/v1/auth/bootstrap',
+          {
+            method: 'POST',
+            body: { email, displayName, password },
+            skipAuth: true,
+          },
+        );
+        onAuthenticated(res.token, res.user, res.csrfToken);
       } else {
-        const res = await apiRequest<{ token: string; user: SessionUser }>('/api/v1/auth/login', {
-          method: 'POST',
-          body: { email, password },
-          skipAuth: true,
-        });
-        onAuthenticated(res.token, res.user);
+        const res = await apiRequest<{ token: string; csrfToken?: string; user: SessionUser }>(
+          '/api/v1/auth/login',
+          {
+            method: 'POST',
+            body: { email, password },
+            skipAuth: true,
+          },
+        );
+        onAuthenticated(res.token, res.user, res.csrfToken);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Authentication failed.');

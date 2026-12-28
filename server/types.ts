@@ -14,16 +14,6 @@ export type AiTaskType =
   | 'chapters_generation'
   | 'shorts_discovery';
 
-export interface AdminUserRecord {
-  id: string;
-  email: string;
-  displayName: string;
-  role: UserRole;
-  passwordHash: string;
-  createdAt: string;
-  lastLoginAt: string | null;
-}
-
 export interface WorkspaceSettings {
   workspaceId: string;
   workspaceName: string;
@@ -78,15 +68,7 @@ export interface AuditLogRecord {
   ipAddress: string;
   outcome: 'success' | 'denied' | 'error';
   details: Record<string, string | number | boolean | null>;
+  previousHash: string;
+  entryHash: string;
   createdAt: string;
-}
-
-export interface PersistedStore {
-  schemaVersion: number;
-  admin: AdminUserRecord | null;
-  settings: WorkspaceSettings;
-  providers: Record<AiProviderId, AiProviderState>;
-  routes: Record<AiTaskType, AiTaskRoute>;
-  aiUsage: AiUsageRecord[];
-  auditLogs: AuditLogRecord[];
 }
