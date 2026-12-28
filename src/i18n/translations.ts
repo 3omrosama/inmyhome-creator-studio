@@ -142,6 +142,141 @@ export interface TranslationDictionary {
     goToAiSettings: string;
     goToDashboard: string;
   };
+  youtube: {
+    heading: string;
+    subheading: string;
+    tabConnections: string;
+    tabVideos: string;
+    tabSync: string;
+    tabQuota: string;
+    connectBtn: string;
+    connecting: string;
+    oauthNotConfiguredTitle: string;
+    oauthNotConfiguredBody: string;
+    oauthConnectedBanner: string;
+    oauthErrorBanner: string;
+    noChannelsTitle: string;
+    noChannelsBody: string;
+    connectedBadge: string;
+    disconnectedBadge: string;
+    revokedBadge: string;
+    expiredBadge: string;
+    subscribers: string;
+    views: string;
+    videosCount: string;
+    hiddenSubscribers: string;
+    uploadsPlaylist: string;
+    lastSync: string;
+    neverSynced: string;
+    syncChannel: string;
+    syncVideosInitial: string;
+    syncVideosIncremental: string;
+    syncAnalytics: string;
+    syncComments: string;
+    disconnectBtn: string;
+    disconnectConfirmTitle: string;
+    disconnectConfirmBody: string;
+    confirmDisconnect: string;
+    cancel: string;
+    openAnalytics: string;
+    openComments: string;
+    channelDetails: string;
+    accountEmail: string;
+    grantedScopes: string;
+    searchVideosPlaceholder: string;
+    allPrivacy: string;
+    allAvailability: string;
+    sortNewest: string;
+    sortViews: string;
+    sortLikes: string;
+    noVideosYet: string;
+    duration: string;
+    publishedAt: string;
+    videoDetailTitle: string;
+    close: string;
+    syncCenterTitle: string;
+    syncCenterSubtitle: string;
+    triggerSyncTitle: string;
+    selectChannel: string;
+    selectSyncType: string;
+    selectSyncMode: string;
+    runSyncBtn: string;
+    retryJob: string;
+    noSyncJobs: string;
+    colJobType: string;
+    colChannel: string;
+    colMode: string;
+    colJobStatus: string;
+    colProcessed: string;
+    colQuotaUsed: string;
+    colUpdated: string;
+    quotaTitle: string;
+    quotaSubtitle: string;
+    quotaDatePacific: string;
+    quotaNextReset: string;
+    quotaDailyLimit: string;
+    quotaHardStopCap: string;
+    quotaUsedToday: string;
+    quotaRemaining: string;
+    quotaHardStopAlert: string;
+    quotaByOperation: string;
+    quotaRecentFailures: string;
+    noQuotaUsageToday: string;
+    readOnlyBadge: string;
+    openYouTubeHub: string;
+  };
+  analytics: {
+    heading: string;
+    subheading: string;
+    selectChannel: string;
+    range7d: string;
+    range28d: string;
+    range90d: string;
+    customRange: string;
+    applyRange: string;
+    syncAnalyticsNow: string;
+    kpiViews: string;
+    kpiWatchTimeMin: string;
+    kpiAvgViewDuration: string;
+    kpiAvgViewPct: string;
+    kpiNetSubscribers: string;
+    kpiEstimatedRevenue: string;
+    metricUnavailable: string;
+    metricUnauthorized: string;
+    metricUnauthorizedHint: string;
+    chartViewsTitle: string;
+    chartWatchTimeTitle: string;
+    chartSubscribersTitle: string;
+    noAnalyticsTitle: string;
+    noAnalyticsBody: string;
+    videoPerformanceTitle: string;
+    noVideoAnalytics: string;
+    colVideo: string;
+    colViews: string;
+    colWatchMin: string;
+    colAvgDuration: string;
+    colAvgPct: string;
+    colSubsDelta: string;
+    colRevenue: string;
+    dataHonestyNote: string;
+  };
+  comments: {
+    heading: string;
+    subheading: string;
+    readOnlyNoticeTitle: string;
+    readOnlyNoticeBody: string;
+    selectChannel: string;
+    allVideos: string;
+    searchPlaceholder: string;
+    syncCommentsNow: string;
+    noCommentsTitle: string;
+    noCommentsBody: string;
+    repliesCount: string;
+    showReplies: string;
+    hideReplies: string;
+    likes: string;
+    openOnYouTube: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
@@ -291,21 +426,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     dashboard: {
       heading: 'Studio Overview',
-      subheading: 'Phase 1 Core Platform active. Real server telemetry and integration status — zero simulated YouTube data.',
+      subheading: 'Phase 2 YouTube Integration & Data Foundation active. Real PostgreSQL, Redis/BullMQ, AI gateway, and YouTube read-only sync telemetry.',
       kpiPhase: 'Implementation Phase',
-      kpiPhaseDetail: 'Core shell, auth, audit & AI gateway active',
+      kpiPhaseDetail: 'Core platform + YouTube OAuth, sync, analytics & comments',
       kpiAiProviders: 'Active AI Providers',
       kpiAiDetail: 'Configured in server environment',
       kpiYoutube: 'Connected YouTube Channels',
-      kpiYoutubeDetail: 'Scheduled for Phase 2 real OAuth',
+      kpiYoutubeDetail: 'Active OAuth connections in PostgreSQL',
       kpiAudit: 'Audit Events Logged',
       kpiAuditDetail: 'Immutable server-side trail',
       providerSectionTitle: 'AI Provider Gateway Status',
       providerSectionAction: 'Configure Providers',
-      youtubeReadinessTitle: 'YouTube Integration Readiness',
-      youtubeReadinessEmpty: 'No YouTube accounts connected. Real Google OAuth 2.0 channel sync is scheduled for Phase 2 and requires valid Google Cloud OAuth credentials.',
-      youtubeAuditNoticeTitle: 'YouTube Compliance Audit Requirement',
-      youtubeAuditNoticeBody: 'Google restricts unverified projects created after July 28, 2020 to private-only video uploads via videos.insert until a YouTube API Services Compliance Audit is approved. Testing-mode OAuth refresh tokens also expire every 7 days.',
+      youtubeReadinessTitle: 'YouTube Integration Status',
+      youtubeReadinessEmpty: 'No YouTube channels are connected yet. Configure Google OAuth credentials on the server and connect a channel from the YouTube Hub.',
+      youtubeAuditNoticeTitle: 'YouTube Compliance & Scope Notice',
+      youtubeAuditNoticeBody: 'Phase 2 operates strictly with read-only OAuth scopes (youtube.readonly, yt-analytics.readonly). Video publishing and compliance-audited uploads are reserved for Phase 6. Testing-mode OAuth refresh tokens expire every 7 days.',
       securityPostureTitle: 'Security & Governance Invariants',
       recentAuditTitle: 'Recent Audit Trail',
       viewAllLogs: 'View Full Audit Log',
@@ -380,6 +515,141 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       noMockGuarantee: 'In accordance with NDS Creator Studio engineering rules, this module renders an honest architectural blueprint until its implementation phase begins — no mock YouTube data, simulated OAuth, or non-functional action stubs are displayed.',
       goToAiSettings: 'Open AI Provider Settings',
       goToDashboard: 'Return to Dashboard',
+    },
+    youtube: {
+      heading: 'YouTube Accounts & Channels',
+      subheading: 'Connect Google OAuth 2.0 channels, browse synced videos, monitor background BullMQ sync jobs, and track daily YouTube API quota.',
+      tabConnections: 'Channels',
+      tabVideos: 'Videos',
+      tabSync: 'Sync Center',
+      tabQuota: 'Quota Monitor',
+      connectBtn: 'Connect YouTube Channel',
+      connecting: 'Redirecting to Google...',
+      oauthNotConfiguredTitle: 'Google OAuth Server Configuration Required',
+      oauthNotConfiguredBody: 'Set YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, and YOUTUBE_REDIRECT_URI in the server environment to enable live Google OAuth 2.0 connections.',
+      oauthConnectedBanner: 'YouTube account connected successfully. Initial channel and video sync has been queued.',
+      oauthErrorBanner: 'YouTube OAuth authorization did not complete.',
+      noChannelsTitle: 'No YouTube channels connected',
+      noChannelsBody: 'Connect a YouTube account using Google OAuth 2.0 to discover channels and begin read-only video, analytics, and comment synchronization.',
+      connectedBadge: 'Connected',
+      disconnectedBadge: 'Disconnected',
+      revokedBadge: 'Revoked',
+      expiredBadge: 'Token Expired',
+      subscribers: 'Subscribers',
+      views: 'Total Views',
+      videosCount: 'Videos',
+      hiddenSubscribers: 'Hidden',
+      uploadsPlaylist: 'Uploads Playlist',
+      lastSync: 'Last Sync',
+      neverSynced: 'Not synced yet',
+      syncChannel: 'Sync Channel',
+      syncVideosInitial: 'Full Video Sync',
+      syncVideosIncremental: 'Incremental Videos',
+      syncAnalytics: 'Sync Analytics',
+      syncComments: 'Sync Comments',
+      disconnectBtn: 'Disconnect',
+      disconnectConfirmTitle: 'Disconnect YouTube Channel?',
+      disconnectConfirmBody: 'This will revoke the Google OAuth token, wipe encrypted credentials from the server, and stop background sync jobs. Previously synced channel, video, analytics, and comment history will be preserved.',
+      confirmDisconnect: 'Disconnect & Wipe Tokens',
+      cancel: 'Cancel',
+      openAnalytics: 'Analytics',
+      openComments: 'Comments',
+      channelDetails: 'Channel Details',
+      accountEmail: 'Google Account',
+      grantedScopes: 'Granted Read-Only Scopes',
+      searchVideosPlaceholder: 'Search videos by title, description, or video ID...',
+      allPrivacy: 'All Privacy',
+      allAvailability: 'All Statuses',
+      sortNewest: 'Newest First',
+      sortViews: 'Most Viewed',
+      sortLikes: 'Most Liked',
+      noVideosYet: 'No synced videos found for this channel yet. Run a Video Sync to ingest uploads.',
+      duration: 'Duration',
+      publishedAt: 'Published',
+      videoDetailTitle: 'Video Details',
+      close: 'Close',
+      syncCenterTitle: 'Background Sync Jobs',
+      syncCenterSubtitle: 'Managed via PostgreSQL YouTubeSyncJob ledger and Redis/BullMQ queue with automatic deduplication and quota deferral.',
+      triggerSyncTitle: 'Trigger Manual Sync',
+      selectChannel: 'Target Channel',
+      selectSyncType: 'Sync Type',
+      selectSyncMode: 'Sync Mode',
+      runSyncBtn: 'Queue Sync Job',
+      retryJob: 'Retry',
+      noSyncJobs: 'No sync jobs have been queued yet.',
+      colJobType: 'Type',
+      colChannel: 'Channel',
+      colMode: 'Mode',
+      colJobStatus: 'Status',
+      colProcessed: 'Items',
+      colQuotaUsed: 'Quota Units',
+      colUpdated: 'Updated',
+      quotaTitle: 'YouTube Data API v3 Quota Ledger',
+      quotaSubtitle: 'Calculated against Google\'s official midnight America/Los_Angeles (Pacific Time) daily reset window.',
+      quotaDatePacific: 'Pacific Quota Date',
+      quotaNextReset: 'Next Reset (UTC)',
+      quotaDailyLimit: 'Daily Pool Limit',
+      quotaHardStopCap: 'Safety Hard-Stop Cap',
+      quotaUsedToday: 'Units Used Today',
+      quotaRemaining: 'Remaining Before Hard Stop',
+      quotaHardStopAlert: 'Daily quota safety hard-stop cap has been reached. Non-essential Data API sync calls are deferred until the next Pacific Time reset.',
+      quotaByOperation: 'Usage Breakdown by Operation',
+      quotaRecentFailures: 'Recent Blocked / Failed API Calls',
+      noQuotaUsageToday: 'No YouTube Data API units consumed today.',
+      readOnlyBadge: 'Phase 2 Read-Only',
+      openYouTubeHub: 'Open YouTube Hub',
+    },
+    analytics: {
+      heading: 'Channel Analytics',
+      subheading: 'Daily channel and video-level metrics sourced from YouTube Analytics API v2. Unavailable or unauthorized metrics are explicitly marked — never substituted with zero.',
+      selectChannel: 'Channel',
+      range7d: '7 Days',
+      range28d: '28 Days',
+      range90d: '90 Days',
+      customRange: 'Custom',
+      applyRange: 'Apply',
+      syncAnalyticsNow: 'Sync Analytics',
+      kpiViews: 'Views',
+      kpiWatchTimeMin: 'Watch Time (min)',
+      kpiAvgViewDuration: 'Avg View Duration',
+      kpiAvgViewPct: 'Avg View %',
+      kpiNetSubscribers: 'Net Subscribers',
+      kpiEstimatedRevenue: 'Estimated Revenue',
+      metricUnavailable: 'Unavailable',
+      metricUnauthorized: 'Unauthorized',
+      metricUnauthorizedHint: 'Requires optional yt-analytics-monetary.readonly scope and monetized channel.',
+      chartViewsTitle: 'Daily Views',
+      chartWatchTimeTitle: 'Daily Watch Time (Minutes)',
+      chartSubscribersTitle: 'Daily Subscribers Gained vs Lost',
+      noAnalyticsTitle: 'No analytics synced for this date range',
+      noAnalyticsBody: 'Trigger an Analytics Sync for this connected channel to fetch real daily reports from YouTube Analytics API v2.',
+      videoPerformanceTitle: 'Video-Level Performance',
+      noVideoAnalytics: 'No video-level analytics records stored for this period yet.',
+      colVideo: 'Video',
+      colViews: 'Views',
+      colWatchMin: 'Watch Min',
+      colAvgDuration: 'Avg Dur',
+      colAvgPct: 'Avg %',
+      colSubsDelta: 'Subs +/-',
+      colRevenue: 'Revenue',
+      dataHonestyNote: 'Numeric 0 indicates a verified zero reported by YouTube Analytics API. Unavailable and Unauthorized states are never coerced to 0.',
+    },
+    comments: {
+      heading: 'Comments Explorer',
+      subheading: 'Read-only viewer comments and reply threads synchronized from YouTube Data API v3.',
+      readOnlyNoticeTitle: 'Strictly Read-Only in Phase 2',
+      readOnlyNoticeBody: 'Comment posting, replies, editing, deletion, and moderation are disabled by architecture in Phase 2.',
+      selectChannel: 'Channel',
+      allVideos: 'All Synced Videos',
+      searchPlaceholder: 'Search comment text or author...',
+      syncCommentsNow: 'Sync Comments',
+      noCommentsTitle: 'No comments synchronized yet',
+      noCommentsBody: 'Run a Comments Sync on a connected channel with synced videos to browse viewer discussions and replies.',
+      repliesCount: 'replies',
+      showReplies: 'Show replies',
+      hideReplies: 'Hide replies',
+      likes: 'likes',
+      openOnYouTube: 'View Video on YouTube',
     },
   },
   ar: {
@@ -528,21 +798,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     },
     dashboard: {
       heading: 'نظرة عامة على الاستوديو',
-      subheading: 'المرحلة الأولى من البنية الأساسية نشطة. جميع المؤشرات تعكس حالة الخادم الفعلية دون أي بيانات يوتيوب وهمية.',
+      subheading: 'المرحلة الثانية (تكامل يوتيوب وأساس البيانات) نشطة. جميع المؤشرات تعكس حالة PostgreSQL وRedis وYouTube API الفعلية دون أي بيانات وهمية.',
       kpiPhase: 'مرحلة التنفيذ الحالية',
-      kpiPhaseDetail: 'الواجهة، المصادقة، التدقيق، وبوابة الذكاء الاصطناعي',
+      kpiPhaseDetail: 'المنصة الأساسية + ربط OAuth ومزامنة يوتيوب والتحليلات والتعليقات',
       kpiAiProviders: 'مزودو الذكاء الاصطناعي النشطون',
       kpiAiDetail: 'مُعدّون في متغيرات بيئة الخادم',
       kpiYoutube: 'قنوات يوتيوب المتصلة',
-      kpiYoutubeDetail: 'مجدولة للمرحلة الثانية عبر OAuth حقيقي',
+      kpiYoutubeDetail: 'اتصالات OAuth النشطة في PostgreSQL',
       kpiAudit: 'أحداث سجل التدقيق',
       kpiAuditDetail: 'سجل خادمي غير قابل للتعديل',
       providerSectionTitle: 'حالة بوابة مزودي الذكاء الاصطناعي',
       providerSectionAction: 'إدارة المزودين',
-      youtubeReadinessTitle: 'جاهزية التكامل مع يوتيوب',
-      youtubeReadinessEmpty: 'لا توجد حسابات يوتيوب متصلة حالياً. ربط Google OAuth 2.0 الحقيقي ومزامنة القنوات مجدولان للمرحلة الثانية ويتطلبان بيانات مشروع Google Cloud.',
-      youtubeAuditNoticeTitle: 'متطلب تدقيق الامتثال لـ YouTube API',
-      youtubeAuditNoticeBody: 'تقيد Google المشاريع غير الموثّقة المنشأة بعد 28 يوليو 2020 برفع الفيديوهات بوضع «خاص» فقط عبر videos.insert حتى اجتياز تدقيق امتثال YouTube API Services. كما تنتهي صلاحية رموز التحديث في وضع الاختبار كل 7 أيام.',
+      youtubeReadinessTitle: 'حالة التكامل مع يوتيوب',
+      youtubeReadinessEmpty: 'لا توجد قنوات يوتيوب متصلة حالياً. اضبط بيانات Google OAuth على الخادم واربط قناتك من مركز حسابات وقنوات يوتيوب.',
+      youtubeAuditNoticeTitle: 'ملاحظة الصلاحيات والامتثال لـ YouTube API',
+      youtubeAuditNoticeBody: 'تعمل المرحلة الثانية بصلاحيات قراءة فقط (youtube.readonly و yt-analytics.readonly). نشر الفيديوهات وتدقيق الامتثال مخصصان للمرحلة السادسة. تنتهي رموز التحديث في وضع الاختبار كل 7 أيام.',
       securityPostureTitle: 'ثوابت الأمان والحوكمة',
       recentAuditTitle: 'أحدث عمليات سجل التدقيق',
       viewAllLogs: 'عرض السجل الكامل',
@@ -617,6 +887,141 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       noMockGuarantee: 'التزاماً بقواعد هندسة NDS Creator Studio، تعرض هذه الوحدة مخططاً معمارياً صريحاً حتى بدء مرحلتها التنفيذية — دون بيانات يوتيوب وهمية أو مصادقة OAuth صورية أو أزرار غير فعالة.',
       goToAiSettings: 'فتح إعدادات مزودي الذكاء الاصطناعي',
       goToDashboard: 'العودة إلى لوحة التحكم',
+    },
+    youtube: {
+      heading: 'حسابات وقنوات يوتيوب',
+      subheading: 'ربط قنوات يوتيوب عبر Google OAuth 2.0، استعراض الفيديوهات المتزامنة، متابعة مهام BullMQ الخلفية، ومراقبة حصة YouTube API اليومية.',
+      tabConnections: 'القنوات',
+      tabVideos: 'الفيديوهات',
+      tabSync: 'مركز المزامنة',
+      tabQuota: 'مراقبة الحصة',
+      connectBtn: 'ربط قناة يوتيوب',
+      connecting: 'جارٍ التحويل إلى Google...',
+      oauthNotConfiguredTitle: 'يلزم إعداد بيانات Google OAuth على الخادم',
+      oauthNotConfiguredBody: 'اضبط YOUTUBE_CLIENT_ID و YOUTUBE_CLIENT_SECRET و YOUTUBE_REDIRECT_URI في متغيرات بيئة الخادم لتفعيل ربط Google OAuth 2.0 الفعلي.',
+      oauthConnectedBanner: 'تم ربط حساب يوتيوب بنجاح، وتمت جدولة المزامنة الأولية للقناة والفيديوهات.',
+      oauthErrorBanner: 'لم تكتمل عملية تفويض Google OAuth.',
+      noChannelsTitle: 'لا توجد قنوات يوتيوب متصلة',
+      noChannelsBody: 'اربط حساب يوتيوب عبر Google OAuth 2.0 لاكتشاف القنوات وبدء المزامنة للقراءة فقط للفيديوهات والتحليلات والتعليقات.',
+      connectedBadge: 'متصلة',
+      disconnectedBadge: 'مفصولة',
+      revokedBadge: 'ملغاة الصلاحية',
+      expiredBadge: 'منتهية الصلاحية',
+      subscribers: 'المشتركون',
+      views: 'إجمالي المشاهدات',
+      videosCount: 'الفيديوهات',
+      hiddenSubscribers: 'مخفي',
+      uploadsPlaylist: 'قائمة الرفع',
+      lastSync: 'آخر مزامنة',
+      neverSynced: 'لم تُزامن بعد',
+      syncChannel: 'مزامنة القناة',
+      syncVideosInitial: 'مزامنة كاملة للفيديوهات',
+      syncVideosIncremental: 'مزامنة تزايدية',
+      syncAnalytics: 'مزامنة التحليلات',
+      syncComments: 'مزامنة التعليقات',
+      disconnectBtn: 'فصل القناة',
+      disconnectConfirmTitle: 'فصل قناة يوتيوب؟',
+      disconnectConfirmBody: 'سيتم إلغاء صلاحية رمز Google OAuth ومسح الرموز المشفّرة من الخادم وإيقاف مهام المزامنة الخلفية، مع الحفاظ الكامل على سجل القناة والفيديوهات والتحليلات والتعليقات السابقة.',
+      confirmDisconnect: 'فصل ومسح الرموز',
+      cancel: 'إلغاء',
+      openAnalytics: 'التحليلات',
+      openComments: 'التعليقات',
+      channelDetails: 'تفاصيل القناة',
+      accountEmail: 'حساب Google',
+      grantedScopes: 'صلاحيات القراءة الممنوحة',
+      searchVideosPlaceholder: 'ابحث بالعنوان أو الوصف أو معرف الفيديو...',
+      allPrivacy: 'كل حالات الخصوصية',
+      allAvailability: 'كل الحالات',
+      sortNewest: 'الأحدث نشراً',
+      sortViews: 'الأكثر مشاهدة',
+      sortLikes: 'الأكثر إعجاباً',
+      noVideosYet: 'لا توجد فيديوهات متزامنة لهذه القناة بعد. شغّل مزامنة الفيديوهات لجلب المقاطع.',
+      duration: 'المدة',
+      publishedAt: 'تاريخ النشر',
+      videoDetailTitle: 'تفاصيل الفيديو',
+      close: 'إغلاق',
+      syncCenterTitle: 'مهام المزامنة الخلفية',
+      syncCenterSubtitle: 'تُدار عبر جدول YouTubeSyncJob في PostgreSQL وطابور Redis/BullMQ مع منع التكرار وتأجيل المهام عند نفاد الحصة.',
+      triggerSyncTitle: 'تشغيل مزامنة يدوية',
+      selectChannel: 'القناة المستهدفة',
+      selectSyncType: 'نوع المزامنة',
+      selectSyncMode: 'وضع المزامنة',
+      runSyncBtn: 'جدولة مهمة المزامنة',
+      retryJob: 'إعادة المحاولة',
+      noSyncJobs: 'لا توجد مهام مزامنة مجدولة بعد.',
+      colJobType: 'النوع',
+      colChannel: 'القناة',
+      colMode: 'الوضع',
+      colJobStatus: 'الحالة',
+      colProcessed: 'العناصر',
+      colQuotaUsed: 'وحدات الحصة',
+      colUpdated: 'آخر تحديث',
+      quotaTitle: 'دفتر حصة YouTube Data API v3',
+      quotaSubtitle: 'يُحتسب وفق توقيت منتصف الليل الرسمي في America/Los_Angeles (توقيت المحيط الهادئ).',
+      quotaDatePacific: 'تاريخ الحصة (المحيط الهادئ)',
+      quotaNextReset: 'موعد التصفير القادم (UTC)',
+      quotaDailyLimit: 'الحد اليومي الكلي',
+      quotaHardStopCap: 'سقف الإيقاف الوقائي',
+      quotaUsedToday: 'الوحدات المستهلكة اليوم',
+      quotaRemaining: 'المتبقي قبل سقف الإيقاف',
+      quotaHardStopAlert: 'تم بلوغ سقف الإيقاف الوقائي للحصة اليومية. سيتم تأجيل مهام Data API غير الضرورية حتى موعد التصفير القادم.',
+      quotaByOperation: 'تفصيل الاستهلاك حسب العملية',
+      quotaRecentFailures: 'أحدث الطلبات المحظورة أو الفاشلة',
+      noQuotaUsageToday: 'لم تُستهلك أي وحدات من حصة YouTube Data API اليوم.',
+      readOnlyBadge: 'المرحلة 2 — قراءة فقط',
+      openYouTubeHub: 'فتح مركز يوتيوب',
+    },
+    analytics: {
+      heading: 'تحليلات القناة',
+      subheading: 'بيانات يومية على مستوى القناة والفيديو من YouTube Analytics API v2. تُعرض المقاييس غير المتاحة أو غير المصرح بها بوضوح دون استبدالها بصفر.',
+      selectChannel: 'القناة',
+      range7d: '7 أيام',
+      range28d: '28 يوماً',
+      range90d: '90 يوماً',
+      customRange: 'مخصص',
+      applyRange: 'تطبيق',
+      syncAnalyticsNow: 'مزامنة التحليلات',
+      kpiViews: 'المشاهدات',
+      kpiWatchTimeMin: 'وقت المشاهدة (دقيقة)',
+      kpiAvgViewDuration: 'متوسط مدة المشاهدة',
+      kpiAvgViewPct: 'متوسط نسبة المشاهدة',
+      kpiNetSubscribers: 'صافي المشتركين',
+      kpiEstimatedRevenue: 'الأرباح التقديرية',
+      metricUnavailable: 'غير متاح',
+      metricUnauthorized: 'غير مصرح به',
+      metricUnauthorizedHint: 'يتطلب صلاحية yt-analytics-monetary.readonly الاختيارية وقناة مفعّل بها تحقيق الربح.',
+      chartViewsTitle: 'المشاهدات اليومية',
+      chartWatchTimeTitle: 'دقائق المشاهدة اليومية',
+      chartSubscribersTitle: 'المشتركون المكتسبون مقابل المفقودين يومياً',
+      noAnalyticsTitle: 'لا توجد تحليلات متزامنة لهذه الفترة',
+      noAnalyticsBody: 'شغّل مزامنة التحليلات لهذه القناة المتصلة لجلب التقارير اليومية الحقيقية من YouTube Analytics API v2.',
+      videoPerformanceTitle: 'أداء الفيديوهات',
+      noVideoAnalytics: 'لا توجد بيانات أداء على مستوى الفيديو مخزّنة لهذه الفترة بعد.',
+      colVideo: 'الفيديو',
+      colViews: 'المشاهدات',
+      colWatchMin: 'دقائق المشاهدة',
+      colAvgDuration: 'متوسط المدة',
+      colAvgPct: 'متوسط النسبة',
+      colSubsDelta: 'المشتركون +/-',
+      colRevenue: 'الأرباح',
+      dataHonestyNote: 'القيمة 0 تعني صفراً فعلياً ورد من YouTube Analytics API، ولا يتم تحويل الحالات غير المتاحة أو غير المصرح بها إلى 0 أبداً.',
+    },
+    comments: {
+      heading: 'مستكشف التعليقات',
+      subheading: 'استعراض تعليقات الجمهور والردود المتزامنة من YouTube Data API v3 بوضع القراءة فقط.',
+      readOnlyNoticeTitle: 'وضع القراءة فقط في المرحلة الثانية',
+      readOnlyNoticeBody: 'إرسال الردود أو نشر التعليقات أو تعديلها أو حذفها أو إدارتها معطّل معمارياً في المرحلة الثانية.',
+      selectChannel: 'القناة',
+      allVideos: 'كل الفيديوهات المتزامنة',
+      searchPlaceholder: 'ابحث في نص التعليق أو اسم الكاتب...',
+      syncCommentsNow: 'مزامنة التعليقات',
+      noCommentsTitle: 'لا توجد تعليقات متزامنة بعد',
+      noCommentsBody: 'شغّل مزامنة التعليقات على قناة متصلة تحتوي على فيديوهات متزامنة لاستعراض النقاشات والردود.',
+      repliesCount: 'ردود',
+      showReplies: 'عرض الردود',
+      hideReplies: 'إخفاء الردود',
+      likes: 'إعجاب',
+      openOnYouTube: 'مشاهدة الفيديو على يوتيوب',
     },
   },
 };

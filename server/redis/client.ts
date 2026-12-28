@@ -360,9 +360,226 @@ export function resetLocalRateLimitBuckets(): void {
   localRateLimitBuckets.clear();
 }
 
+export class RedisStateStoreUnavailableError extends Error {
+  readonly code = 'REDIS_STATE_UNAVAILABLE';
+
+  constructor(message = 'Session/OAuth state store is temporarily unavailable.') {
+    super(message);
+    this.name = 'RedisStateStoreUnavailableError';
+  }
+}
+
+// Strictly non-production in-memory stores for dev/test when Redis is not configured
+const localSingleUseStore = new Map<string, { raw: string; expiresAtMs: number }>();
+const localLockStore = new Map<string, { owner: string; expiresAtMs: number }>();
+
+export function resetLocalYouTubeRedisFallbacks(): void {
+  localSingleUseStore.clear();
+  localLockStore.clear();
+}
+
+export interface StateStoreRedisClient {
+  status: string;
+  connect(): Promise<unknown>;
+  set(key: string, value: string, ...args: (string | number)[]): Promise<unknown>;
+  getdel?(key: string): Promise<string | null>;
+  get(key: string): Promise<string | null>;
+  del(key: string): Promise<number>;
+  eval?(script: string, numkeys: number, ...args: (string | number)[]): Promise<unknown>;
+}
+
+export interface StateStoreOptions {
+  isProduction?: boolean;
+  redisClientOverride?: StateStoreRedisClient | null;
+}
+
 /**
- * Initializes BullMQ queue handles on demand for future background jobs (Phases 2-6).
- * Does not enqueue jobs or start background workers in Phase 1.
+ * Stores a short-lived single-use JSON payload in Redis (used for OAuth state + PKCE).
+ * Fails closed in production if Redis is unavailable.
+ */
+export async function setSingleUseJson(
+  key: string,
+  value: unknown,
+  ttlSeconds: number,
+  options: StateStoreOptions = {},
+): Promise<void> {
+  const isProd = options.isProduction ?? process.env.NODE_ENV === 'production';
+  const client: StateStoreRedisClient | null =
+    options.redisClientOverride !== undefined
+      ? options.redisClientOverride
+      : (getRedisClient() as unknown as StateStoreRedisClient | null);
+
+  const raw = JSON.stringify(value);
+  const safeTtl = Math.max(1, Math.floor(ttlSeconds));
+
+  if (client) {
+    try {
+      if (client.status === 'wait') {
+        await client.connect();
+      }
+      await client.set(`nds:su:${key}`, raw, 'EX', safeTtl);
+      return;
+    } catch (err) {
+      logSafeRedisConnectionError(err, { suppressInTest: true });
+      if (isProd) {
+        throw new RedisStateStoreUnavailableError();
+      }
+    }
+  } else if (isProd) {
+    throw new RedisStateStoreUnavailableError();
+  }
+
+  localSingleUseStore.set(key, { raw, expiresAtMs: Date.now() + safeTtl * 1000 });
+}
+
+/**
+ * Atomically reads and deletes a single-use JSON payload from Redis (GETDEL).
+ * Returns null if missing or expired. Fails closed in production if Redis fails.
+ */
+export async function consumeSingleUseJson<T>(
+  key: string,
+  options: StateStoreOptions = {},
+): Promise<T | null> {
+  const isProd = options.isProduction ?? process.env.NODE_ENV === 'production';
+  const client: StateStoreRedisClient | null =
+    options.redisClientOverride !== undefined
+      ? options.redisClientOverride
+      : (getRedisClient() as unknown as StateStoreRedisClient | null);
+
+  if (client) {
+    try {
+      if (client.status === 'wait') {
+        await client.connect();
+      }
+      const redisKey = `nds:su:${key}`;
+      let raw: string | null = null;
+      if (typeof client.getdel === 'function') {
+        raw = await client.getdel(redisKey);
+      } else {
+        raw = await client.get(redisKey);
+        if (raw !== null) {
+          await client.del(redisKey);
+        }
+      }
+      if (!raw) return null;
+      return JSON.parse(raw) as T;
+    } catch (err) {
+      logSafeRedisConnectionError(err, { suppressInTest: true });
+      if (isProd) {
+        throw new RedisStateStoreUnavailableError();
+      }
+    }
+  } else if (isProd) {
+    throw new RedisStateStoreUnavailableError();
+  }
+
+  const entry = localSingleUseStore.get(key);
+  localSingleUseStore.delete(key);
+  if (!entry || entry.expiresAtMs <= Date.now()) {
+    return null;
+  }
+  return JSON.parse(entry.raw) as T;
+}
+
+const RELEASE_LOCK_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+`;
+
+/**
+ * Acquires a distributed lock in Redis (`SET key owner NX PX ttlMs`).
+ * Falls back to an in-process mutex only in non-production when Redis is unavailable.
+ */
+export async function acquireDistributedLock(
+  lockKey: string,
+  ownerToken: string,
+  ttlMs: number,
+  options: StateStoreOptions = {},
+): Promise<boolean> {
+  const isProd = options.isProduction ?? process.env.NODE_ENV === 'production';
+  const client: StateStoreRedisClient | null =
+    options.redisClientOverride !== undefined
+      ? options.redisClientOverride
+      : (getRedisClient() as unknown as StateStoreRedisClient | null);
+  const safeTtlMs = Math.max(500, Math.floor(ttlMs));
+
+  if (client) {
+    try {
+      if (client.status === 'wait') {
+        await client.connect();
+      }
+      const res = await client.set(`nds:lock:${lockKey}`, ownerToken, 'PX', safeTtlMs, 'NX');
+      return res === 'OK';
+    } catch (err) {
+      logSafeRedisConnectionError(err, { suppressInTest: true });
+      if (isProd) {
+        throw new RedisStateStoreUnavailableError('Distributed lock backend is unavailable.');
+      }
+    }
+  } else if (isProd) {
+    throw new RedisStateStoreUnavailableError('Distributed lock backend is unavailable.');
+  }
+
+  const now = Date.now();
+  const existing = localLockStore.get(lockKey);
+  if (existing && existing.expiresAtMs > now) {
+    return false;
+  }
+  localLockStore.set(lockKey, { owner: ownerToken, expiresAtMs: now + safeTtlMs });
+  return true;
+}
+
+/**
+ * Safely releases a distributed lock only if owned by `ownerToken`.
+ */
+export async function releaseDistributedLock(
+  lockKey: string,
+  ownerToken: string,
+  options: StateStoreOptions = {},
+): Promise<void> {
+  const client: StateStoreRedisClient | null =
+    options.redisClientOverride !== undefined
+      ? options.redisClientOverride
+      : (getRedisClient() as unknown as StateStoreRedisClient | null);
+
+  if (client) {
+    try {
+      if (client.status === 'wait') {
+        await client.connect();
+      }
+      if (typeof client.eval === 'function') {
+        await client.eval(RELEASE_LOCK_LUA, 1, `nds:lock:${lockKey}`, ownerToken);
+      } else {
+        const current = await client.get(`nds:lock:${lockKey}`);
+        if (current === ownerToken) {
+          await client.del(`nds:lock:${lockKey}`);
+        }
+      }
+      return;
+    } catch {
+      // Lock will expire via PX TTL automatically
+      return;
+    }
+  }
+
+  const existing = localLockStore.get(lockKey);
+  if (existing && existing.owner === ownerToken) {
+    localLockStore.delete(lockKey);
+  }
+}
+
+export function getBullMqConnectionOptions() {
+  if (!isRedisConfigured()) {
+    return null;
+  }
+  return parseRedisConnectionOptions(process.env.REDIS_URL!.trim());
+}
+
+/**
+ * Initializes BullMQ queue handles on demand for background jobs.
  */
 export function getQueue(name: QueueName): Queue | null {
   if (!isRedisConfigured()) {
@@ -373,7 +590,7 @@ export function getQueue(name: QueueName): Queue | null {
     queue = new Queue(name, {
       connection: parseRedisConnectionOptions(process.env.REDIS_URL!.trim()),
       defaultJobOptions: {
-        attempts: 3,
+        attempts: 5,
         backoff: {
           type: 'exponential',
           delay: 2000,

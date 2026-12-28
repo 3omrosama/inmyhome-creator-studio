@@ -13,8 +13,11 @@ import type {
 } from './types/studio';
 import { AiProviderSettingsView } from './views/AiProviderSettingsView';
 import { ApplicationSettingsView } from './views/ApplicationSettingsView';
+import { ChannelAnalyticsView } from './views/ChannelAnalyticsView';
+import { CommentsView } from './views/CommentsView';
 import { DashboardView } from './views/DashboardView';
 import { PlannedModuleView } from './views/PlannedModuleView';
+import { YouTubeWorkspaceView } from './views/YouTubeWorkspaceView';
 
 const UI_THEME_PREF_KEY = 'nds_ui_theme';
 const UI_LOCALE_PREF_KEY = 'nds_ui_locale';
@@ -46,9 +49,38 @@ export default function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [workspaceName, setWorkspaceName] = useState('NDS Creator Studio');
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [focusedChannelId, setFocusedChannelId] = useState<string | undefined>(undefined);
+  const [oauthFeedback, setOauthFeedback] = useState<{
+    status: 'connected' | 'error';
+    channels?: number;
+    reason?: string;
+  } | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
+
+  // Inspect OAuth callback redirect parameters once on mount and clean URL
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const moduleParam = params.get('module');
+      const oauthParam = params.get('oauth');
+      if (moduleParam === 'youtube-accounts') {
+        setActiveModule('youtube-accounts');
+      }
+      if (oauthParam === 'connected' || oauthParam === 'error') {
+        const chRaw = params.get('channels');
+        setOauthFeedback({
+          status: oauthParam,
+          channels: chRaw !== null && /^\d+$/.test(chRaw) ? Number(chRaw) : undefined,
+          reason: params.get('reason') || undefined,
+        });
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, []);
 
   // Sync HTML attributes for Tailwind v4 dark mode and full RTL/LTR direction
   useEffect(() => {
@@ -162,10 +194,42 @@ export default function App() {
     );
   }
 
+  const handleNavigate = (moduleId: ModuleId, channelId?: string) => {
+    if (channelId) {
+      setFocusedChannelId(channelId);
+    }
+    setActiveModule(moduleId);
+  };
+
   const renderActiveModule = () => {
     switch (activeModule) {
       case 'dashboard':
-        return <DashboardView locale={locale} onNavigate={setActiveModule} />;
+        return <DashboardView locale={locale} onNavigate={handleNavigate} />;
+      case 'youtube-accounts':
+        return (
+          <YouTubeWorkspaceView
+            locale={locale}
+            oauthFeedback={oauthFeedback}
+            onDismissOAuthFeedback={() => setOauthFeedback(null)}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'channel-analytics':
+        return (
+          <ChannelAnalyticsView
+            locale={locale}
+            initialChannelId={focusedChannelId}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'comments-intelligence':
+        return (
+          <CommentsView
+            locale={locale}
+            initialChannelId={focusedChannelId}
+            onNavigate={handleNavigate}
+          />
+        );
       case 'ai-provider-settings':
         return <AiProviderSettingsView locale={locale} />;
       case 'application-settings':
@@ -177,7 +241,7 @@ export default function App() {
           <PlannedModuleView
             moduleId={activeModule}
             locale={locale}
-            onNavigate={setActiveModule}
+            onNavigate={handleNavigate}
           />
         );
     }

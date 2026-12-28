@@ -62,7 +62,7 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 2,
     domain: 'channels',
     icon: Youtube,
-    status: 'planned',
+    status: 'implemented',
     phase: 2,
     capabilities: {
       en: [
@@ -236,8 +236,8 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 8,
     domain: 'intelligence',
     icon: BarChart3,
-    status: 'planned',
-    phase: 4,
+    status: 'implemented',
+    phase: 2,
     capabilities: {
       en: [
         'Real YouTube Analytics API time-series views, watch time, average view duration, and subscriber growth',
@@ -348,8 +348,8 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 12,
     domain: 'intelligence',
     icon: MessageSquareText,
-    status: 'planned',
-    phase: 4,
+    status: 'implemented',
+    phase: 2,
     capabilities: {
       en: [
         'Paginated commentThreads.list ingestion with quota budgeting',

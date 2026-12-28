@@ -54,6 +54,51 @@ enum YouTubeAccountStatus {
   ACTIVE
   EXPIRED
   REVOKED
+  DISCONNECTED
+}
+
+enum YouTubeChannelConnectionStatus {
+  CONNECTED
+  DISCONNECTED
+  TOKEN_EXPIRED
+  REVOKED
+  SYNC_ERROR
+}
+
+enum YouTubeAvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+  DELETED
+  PRIVATE_OR_RESTRICTED
+}
+
+enum YouTubeMetricAvailability {
+  AVAILABLE
+  UNAVAILABLE
+  UNAUTHORIZED
+}
+
+enum YouTubeSyncType {
+  CHANNEL_SYNC
+  VIDEO_SYNC
+  ANALYTICS_SYNC
+  COMMENTS_SYNC
+  TOKEN_REFRESH
+}
+
+enum YouTubeSyncMode {
+  INITIAL
+  INCREMENTAL
+  MANUAL
+}
+
+enum YouTubeSyncJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  DEFERRED_QUOTA
 }
 
 enum QuotaBucket {
@@ -124,22 +169,27 @@ model User {
 }
 
 model Workspace {
-  id                             String               @id @default(uuid())
-  slug                           String               @unique @default("primary")
+  id                             String                       @id @default(uuid())
+  slug                           String                       @unique @default("primary")
   name                           String
-  defaultLocale                  LocaleCode           @default(en)
-  defaultTheme                   ThemePreference      @default(dark)
-  timezone                       String               @default("UTC")
-  youtubeQuotaHardStopPct        Int                  @default(85)
-  requireExplicitPublishApproval Boolean              @default(true)
-  invalidateApprovalOnEdit       Boolean              @default(true)
-  createdAt                      DateTime             @default(now())
-  updatedAt                      DateTime             @updatedAt
+  defaultLocale                  LocaleCode                   @default(en)
+  defaultTheme                   ThemePreference              @default(dark)
+  timezone                       String                       @default("UTC")
+  youtubeQuotaHardStopPct        Int                          @default(85)
+  requireExplicitPublishApproval Boolean                      @default(true)
+  invalidateApprovalOnEdit       Boolean                      @default(true)
+  createdAt                      DateTime                     @default(now())
+  updatedAt                      DateTime                     @updatedAt
 
   members                        WorkspaceMember[]
   sessions                       AuthSession[]
   youtubeAccounts                YouTubeAccount[]
   youtubeChannels                YouTubeChannel[]
+  youtubeVideos                  YouTubeVideo[]
+  youtubeAnalyticsDaily          YouTubeAnalyticsDaily[]
+  youtubeVideoAnalyticsDaily     YouTubeVideoAnalyticsDaily[]
+  youtubeComments                YouTubeComment[]
+  youtubeSyncJobs                YouTubeSyncJob[]
   quotaLedger                    YouTubeQuotaLedger[]
   aiProviders                    AiProviderConfig[]
   aiTaskRoutes                   AiTaskRoute[]
@@ -265,7 +315,7 @@ model AuditLog {
 }
 
 // ==============================================================================
-// Phase 2-6 Relational Models (Schema Foundation Ready for Future Phases)
+// Phase 2: YouTube Integration & Data Foundation Models
 // ==============================================================================
 
 model YouTubeAccount {
@@ -273,59 +323,247 @@ model YouTubeAccount {
   workspaceId          String
   googleSubjectId      String
   email                String
-  accessTokenEnc       String
-  refreshTokenEnc      String
-  encryptionIv         String
-  encryptionAuthTag    String
+  accessTokenEnc       String?              // AES-256-GCM ciphertext (nullable so disconnect/revocation can wipe tokens)
+  refreshTokenEnc      String?              // AES-256-GCM ciphertext encrypted with independent refreshTokenIv/refreshTokenAuthTag
+  encryptionIv         String?              // Independent 12-byte IV for accessTokenEnc
+  encryptionAuthTag    String?              // Independent GCM AuthTag for accessTokenEnc
+  refreshTokenIv       String?              // Independent 12-byte IV for refreshTokenEnc
+  refreshTokenAuthTag  String?              // Independent GCM AuthTag for refreshTokenEnc
   encryptionKeyVersion Int                  @default(1)
-  tokenExpiresAt       DateTime
+  tokenExpiresAt       DateTime?
+  tokenRefreshedAt     DateTime?
   scopes               String[]
   status               YouTubeAccountStatus @default(ACTIVE)
+  connectedAt          DateTime             @default(now())
+  disconnectedAt       DateTime?
   lastVerifiedAt       DateTime?
+  lastErrorCode        String?
+  lastErrorCategory    String?
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
   workspace            Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   channels             YouTubeChannel[]
+  syncJobs             YouTubeSyncJob[]
 
   @@unique([workspaceId, googleSubjectId])
 }
 
 model YouTubeChannel {
-  id               String           @id @default(uuid())
-  workspaceId      String
-  accountId        String
-  youtubeChannelId String
-  title            String
-  handle           String?
-  thumbnailUrl     String?
-  subscriberCount  BigInt           @default(0)
-  videoCount       Int              @default(0)
-  viewCount        BigInt           @default(0)
-  lastSyncedAt     DateTime?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id                    String                         @id @default(uuid())
+  workspaceId           String
+  accountId             String
+  youtubeChannelId      String
+  title                 String
+  description           String?
+  handle                String?
+  customUrl             String?
+  thumbnailUrl          String?
+  publishedAt           DateTime?
+  country               String?
+  uploadsPlaylistId     String?
+  subscriberCount       BigInt                         @default(0)
+  hiddenSubscriberCount Boolean                        @default(false)
+  videoCount            Int                            @default(0)
+  viewCount             BigInt                         @default(0)
+  connectionStatus      YouTubeChannelConnectionStatus @default(CONNECTED)
+  connectedAt           DateTime                       @default(now())
+  disconnectedAt        DateTime?
+  lastSyncedAt          DateTime?
+  lastSuccessfulSyncAt  DateTime?
+  lastSyncErrorCode     String?
+  etag                  String?
+  videoSyncCursor       String?
+  lastVideoPublishedAt  DateTime?
+  analyticsSyncedAt     DateTime?
+  commentsSyncedAt      DateTime?
+  createdAt             DateTime                       @default(now())
+  updatedAt             DateTime                       @updatedAt
 
-  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  account          YouTubeAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  projects         ContentProject[]
-  publishRequests  PublishRequest[]
+  workspace             Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  account               YouTubeAccount                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  videos                YouTubeVideo[]
+  analyticsDaily        YouTubeAnalyticsDaily[]
+  videoAnalyticsDaily   YouTubeVideoAnalyticsDaily[]
+  comments              YouTubeComment[]
+  syncJobs              YouTubeSyncJob[]
+  projects              ContentProject[]
+  publishRequests       PublishRequest[]
 
   @@unique([workspaceId, youtubeChannelId])
+  @@index([workspaceId, connectionStatus])
+}
+
+model YouTubeVideo {
+  id                 String                       @id @default(uuid())
+  workspaceId        String
+  channelId          String
+  youtubeVideoId     String
+  title              String
+  description        String                       @default("")
+  thumbnailUrl       String?
+  publishedAt        DateTime?
+  durationIso        String?
+  durationSec        Int?
+  categoryId         String?
+  tags               String[]
+  privacyStatus      String?
+  viewCount          BigInt?
+  likeCount          BigInt?
+  commentCount       BigInt?
+  availabilityStatus YouTubeAvailabilityStatus    @default(AVAILABLE)
+  etag               String?
+  lastSyncedAt       DateTime                     @default(now())
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+
+  workspace          Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel            YouTubeChannel               @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  analyticsDaily     YouTubeVideoAnalyticsDaily[]
+  comments           YouTubeComment[]
+
+  @@unique([workspaceId, youtubeVideoId])
+  @@index([workspaceId, channelId, publishedAt(sort: Desc)])
+  @@index([channelId, availabilityStatus])
+}
+
+model YouTubeAnalyticsDaily {
+  id                      String                    @id @default(uuid())
+  workspaceId             String
+  channelId               String
+  metricDate              DateTime                  @db.Date
+  views                   BigInt?
+  estimatedMinutesWatched BigInt?
+  averageViewDurationSec  Float?
+  averageViewPercentage   Float?
+  subscribersGained       Int?
+  subscribersLost         Int?
+  estimatedRevenueUsd     Float?
+  revenueAvailability     YouTubeMetricAvailability @default(UNAVAILABLE)
+  currencyCode            String?
+  metricAvailabilityJson  Json
+  syncedAt                DateTime                  @default(now())
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+
+  workspace               Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel                 YouTubeChannel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, metricDate])
+  @@index([workspaceId, channelId, metricDate])
+}
+
+model YouTubeVideoAnalyticsDaily {
+  id                      String                    @id @default(uuid())
+  workspaceId             String
+  channelId               String
+  videoId                 String
+  metricDate              DateTime                  @db.Date
+  views                   BigInt?
+  estimatedMinutesWatched BigInt?
+  averageViewDurationSec  Float?
+  averageViewPercentage   Float?
+  subscribersGained       Int?
+  subscribersLost         Int?
+  estimatedRevenueUsd     Float?
+  revenueAvailability     YouTubeMetricAvailability @default(UNAVAILABLE)
+  metricAvailabilityJson  Json
+  syncedAt                DateTime                  @default(now())
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+
+  workspace               Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel                 YouTubeChannel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  video                   YouTubeVideo              @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, metricDate])
+  @@index([workspaceId, channelId, metricDate])
+}
+
+model YouTubeComment {
+  id                     String                    @id @default(uuid())
+  workspaceId            String
+  channelId              String
+  videoId                String
+  youtubeCommentId       String
+  youtubeThreadId        String?
+  parentYoutubeCommentId String?
+  isReply                Boolean                   @default(false)
+  textDisplay            String
+  textOriginal           String?
+  authorDisplayName      String?
+  authorChannelId        String?
+  authorProfileImageUrl  String?
+  likeCount              Int                       @default(0)
+  totalReplyCount        Int                       @default(0)
+  publishedAt            DateTime?
+  updatedAtRemote        DateTime?
+  availabilityStatus     YouTubeAvailabilityStatus @default(AVAILABLE)
+  lastSyncedAt           DateTime                  @default(now())
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+
+  workspace              Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel                YouTubeChannel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  video                  YouTubeVideo              @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, youtubeCommentId])
+  @@index([workspaceId, channelId, publishedAt(sort: Desc)])
+  @@index([videoId, parentYoutubeCommentId])
+}
+
+model YouTubeSyncJob {
+  id               String               @id @default(uuid())
+  workspaceId      String
+  channelId        String?
+  accountId        String?
+  queueName        String
+  bullmqJobId      String?
+  dedupeKey        String?
+  syncType         YouTubeSyncType
+  mode             YouTubeSyncMode      @default(MANUAL)
+  priority         Int                  @default(5)
+  status           YouTubeSyncJobStatus @default(QUEUED)
+  attemptCount     Int                  @default(0)
+  maxAttempts      Int                  @default(5)
+  checkpointJson   Json?
+  itemsProcessed   Int                  @default(0)
+  quotaUnitsUsed   Int                  @default(0)
+  errorCategory    String?
+  errorCode        String?
+  errorMessageSafe String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  workspace        Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel          YouTubeChannel?      @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  account          YouTubeAccount?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([channelId, syncType, status])
+  @@index([dedupeKey, status])
 }
 
 model YouTubeQuotaLedger {
   id            String      @id @default(uuid())
   workspaceId   String
+  channelId     String?
   quotaDate     DateTime    @db.Date
   bucket        QuotaBucket
   endpoint      String
+  operationName String      @default("legacy")
   unitsConsumed Int
+  status        String      @default("SUCCEEDED")
+  httpStatus    Int?
+  errorReason   String?
   createdAt     DateTime    @default(now())
 
   workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, quotaDate, bucket])
+  @@index([workspaceId, quotaDate, operationName])
 }
 
 model ContentProject {

@@ -239,7 +239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ locale, onNavigate
               </div>
             </section>
 
-            {/* YouTube Integration Readiness (Honest Empty State) */}
+            {/* YouTube Integration Status */}
             <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col">
               <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -248,15 +248,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ locale, onNavigate
                     {t.dashboard.youtubeReadinessTitle}
                   </h2>
                 </div>
-                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
-                  {t.common.phaseLabel} 2
-                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('youtube-accounts')}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>{t.youtube.openYouTubeHub}</span>
+                  <ArrowRight className="w-3.5 h-3.5 rtl:scale-x-[-1]" />
+                </button>
               </div>
 
               <div className="p-6 flex-1 flex flex-col justify-between gap-5">
                 <div className="space-y-4">
                   <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {t.dashboard.youtubeReadinessEmpty}
+                    {data.youtube.connectedChannels > 0
+                      ? locale === 'ar'
+                        ? `متصل حالياً بـ ${data.youtube.connectedChannels} قناة عبر ${data.youtube.connectedAccounts} حساب Google OAuth. يمكنك إدارة المزامنة والتحليلات والتعليقات من مركز يوتيوب.`
+                        : `Currently connected to ${data.youtube.connectedChannels} channel(s) across ${data.youtube.connectedAccounts} Google OAuth account(s). Manage sync jobs, analytics, and comments from the YouTube Hub.`
+                      : t.dashboard.youtubeReadinessEmpty}
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-200 dark:border-slate-800">

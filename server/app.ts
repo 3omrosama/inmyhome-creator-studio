@@ -31,7 +31,18 @@ import {
   workspaceRepository,
   type WorkspaceRepository,
 } from './repositories/workspace.repository.ts';
+import {
+  youtubeRepository,
+  type YouTubeRepository,
+} from './repositories/youtube.repository.ts';
+import { createYouTubeRouter } from './routes/youtube.routes.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
+import { youtubeOAuthService, type YouTubeOAuthService } from './youtube/oauth.service.ts';
+import { youtubeQuotaService, type YouTubeQuotaService } from './youtube/quota.service.ts';
+import {
+  youtubeSyncOrchestrator,
+  type YouTubeSyncOrchestrator,
+} from './youtube/worker.ts';
 
 const VALID_PROVIDER_IDS: AiProviderId[] = [
   'gemini',
@@ -57,6 +68,10 @@ export interface AppDependencies {
   aiRepo?: AiRepository;
   auditRepo?: AuditRepository;
   orchestrator?: AiOrchestrator;
+  youtubeRepo?: YouTubeRepository;
+  youtubeOAuth?: YouTubeOAuthService;
+  youtubeQuota?: YouTubeQuotaService;
+  youtubeOrchestrator?: YouTubeSyncOrchestrator;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
   rateLimiter?: typeof consumeRateLimit;
@@ -96,6 +111,10 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   };
   const aiRepo = overrides.aiRepo ?? aiRepository;
   const orchestrator = overrides.orchestrator ?? aiOrchestrator;
+  const ytRepo = overrides.youtubeRepo ?? youtubeRepository;
+  const ytOAuth = overrides.youtubeOAuth ?? youtubeOAuthService;
+  const ytQuota = overrides.youtubeQuota ?? youtubeQuotaService;
+  const ytOrchestrator = overrides.youtubeOrchestrator ?? youtubeSyncOrchestrator;
   const dbHealthCheck = overrides.checkDb ?? checkDatabaseHealth;
   const redisHealthCheck = overrides.checkRedis ?? checkRedisHealth;
   const requireAuth = createRequireAuthMiddleware(authDeps);
@@ -305,15 +324,26 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     async (req: AuthenticatedRequest, res: Response) => {
       try {
         const workspaceId = req.session!.workspaceId;
-        const [settings, providers, usageCount, auditSummary, dbHealth, redisHealth] =
-          await Promise.all([
-            authDeps.workspaceRepo.getPrimarySettings(),
-            orchestrator.listProviders(workspaceId),
-            aiRepo.countUsageLogs(workspaceId),
-            authDeps.auditRepo.list({ workspaceId, limit: 8 }),
-            dbHealthCheck(),
-            redisHealthCheck(),
-          ]);
+        const [
+          settings,
+          providers,
+          usageCount,
+          auditSummary,
+          ytConnectedSummary,
+          dbHealth,
+          redisHealth,
+        ] = await Promise.all([
+          authDeps.workspaceRepo.getPrimarySettings(),
+          orchestrator.listProviders(workspaceId),
+          aiRepo.countUsageLogs(workspaceId),
+          authDeps.auditRepo.list({ workspaceId, limit: 8 }),
+          ytRepo.countConnectedSummary(workspaceId).catch(() => ({
+            connectedAccounts: 0,
+            connectedChannels: 0,
+          })),
+          dbHealthCheck(),
+          redisHealthCheck(),
+        ]);
 
         const configuredProviders = providers.filter(
           (p) => p.implementationStatus === 'implemented' && p.configuredInEnv && p.enabled,
@@ -325,9 +355,9 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
 
         sendOk(res, {
           phase: {
-            currentPhase: 1,
+            currentPhase: 2,
             totalPhases: 7,
-            implementedModulesCount: 3,
+            implementedModulesCount: 6,
             totalModulesCount: 19,
           },
           infrastructure: {
@@ -358,9 +388,9 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
             })),
           },
           youtube: {
-            connectedAccounts: 0,
-            connectedChannels: 0,
-            oauthConfigured: ytClientConfigured && ytSecretConfigured,
+            connectedAccounts: ytConnectedSummary.connectedAccounts,
+            connectedChannels: ytConnectedSummary.connectedChannels,
+            oauthConfigured: ytClientConfigured && ytSecretConfigured && ytRedirectConfigured,
             oauthClientIdPresent: ytClientConfigured,
             oauthClientSecretPresent: ytSecretConfigured,
             redirectUriPresent: ytRedirectConfigured,
@@ -735,6 +765,20 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
         handleRouteFailure(res, error, 'Failed to verify audit log hash chain.');
       }
     },
+  );
+
+  // ============================================================================
+  // Phase 2: YouTube OAuth, Channels, Videos, Analytics v2, Comments & Quota
+  // ============================================================================
+  app.use(
+    '/api/v1/youtube',
+    createYouTubeRouter({
+      requireAuth,
+      youtubeRepo: ytRepo,
+      oauthService: ytOAuth,
+      quotaService: ytQuota,
+      syncOrchestrator: ytOrchestrator,
+    }),
   );
 
   return app;

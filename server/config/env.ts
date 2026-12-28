@@ -9,6 +9,13 @@ export interface RuntimeConfig {
   cookieSameSite: 'strict' | 'lax' | 'none';
   sessionTtlHours: number;
   mediaStoragePath: string;
+  youtubeClientId: string | null;
+  youtubeClientSecret: string | null;
+  youtubeRedirectUri: string | null;
+  youtubeDailyQuotaLimit: number;
+  youtubeEnableMonetaryScope: boolean;
+  youtubeWorkersEnabled: boolean;
+  youtubeWorkerConcurrency: number;
 }
 
 export class ConfigurationError extends Error {
@@ -46,6 +53,23 @@ export function getRuntimeConfig(): RuntimeConfig {
   const sessionTtlHours =
     Number.isFinite(parsedTtl) && parsedTtl >= 1 && parsedTtl <= 168 ? parsedTtl : 12;
 
+  const parsedQuotaLimit = Number(process.env.YOUTUBE_DAILY_QUOTA_LIMIT);
+  const youtubeDailyQuotaLimit =
+    Number.isInteger(parsedQuotaLimit) && parsedQuotaLimit >= 100 && parsedQuotaLimit <= 10_000_000
+      ? parsedQuotaLimit
+      : 10_000;
+
+  const parsedWorkerConcurrency = Number(process.env.YOUTUBE_WORKER_CONCURRENCY);
+  const youtubeWorkerConcurrency =
+    Number.isInteger(parsedWorkerConcurrency) && parsedWorkerConcurrency >= 1 && parsedWorkerConcurrency <= 10
+      ? parsedWorkerConcurrency
+      : 2;
+
+  const youtubeWorkersEnabled =
+    process.env.YOUTUBE_WORKERS_ENABLED !== undefined
+      ? process.env.YOUTUBE_WORKERS_ENABLED.toLowerCase() === 'true'
+      : nodeEnv !== 'test';
+
   return {
     nodeEnv,
     isProduction,
@@ -57,6 +81,14 @@ export function getRuntimeConfig(): RuntimeConfig {
     cookieSameSite,
     sessionTtlHours,
     mediaStoragePath: process.env.MEDIA_STORAGE_PATH?.trim() || '/data/media',
+    youtubeClientId: process.env.YOUTUBE_CLIENT_ID?.trim() || null,
+    youtubeClientSecret: process.env.YOUTUBE_CLIENT_SECRET?.trim() || null,
+    youtubeRedirectUri: process.env.YOUTUBE_REDIRECT_URI?.trim() || null,
+    youtubeDailyQuotaLimit,
+    youtubeEnableMonetaryScope:
+      (process.env.YOUTUBE_ENABLE_MONETARY_SCOPE || 'false').toLowerCase() === 'true',
+    youtubeWorkersEnabled,
+    youtubeWorkerConcurrency,
   };
 }
 

@@ -174,3 +174,245 @@ export interface SystemOverviewData {
   };
   settings: WorkspaceSettings;
 }
+
+// ============================================================================
+// Phase 2: YouTube Integration & Data Foundation Types
+// ============================================================================
+
+export type YouTubeAccountStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'DISCONNECTED' | 'ERROR';
+export type YouTubeChannelConnectionStatus =
+  | 'CONNECTED'
+  | 'DISCONNECTED'
+  | 'REVOKED'
+  | 'TOKEN_EXPIRED'
+  | 'ERROR';
+export type YouTubeAvailabilityStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'DELETED';
+export type YouTubeMetricAvailability = 'AVAILABLE' | 'UNAVAILABLE' | 'UNAUTHORIZED';
+export type YouTubeSyncType =
+  | 'CHANNEL_SYNC'
+  | 'VIDEO_SYNC'
+  | 'ANALYTICS_SYNC'
+  | 'COMMENTS_SYNC';
+export type YouTubeSyncMode = 'INITIAL' | 'INCREMENTAL' | 'MANUAL';
+export type YouTubeSyncJobStatus =
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'DEFERRED_QUOTA'
+  | 'CANCELLED';
+
+export interface YouTubeConfigInfo {
+  configured: boolean;
+  clientIdPresent: boolean;
+  clientSecretPresent: boolean;
+  redirectUriPresent: boolean;
+  redirectUri: string | null;
+  monetaryScopeEnabled: boolean;
+  scopes: string[];
+  dailyQuotaLimit: number;
+  readOnlyMode: boolean;
+}
+
+export interface YouTubeChannelItem {
+  id: string;
+  workspaceId: string;
+  accountId: string;
+  accountEmail: string;
+  accountStatus: YouTubeAccountStatus;
+  tokenExpiresAt: string | null;
+  grantedScopes: string[];
+  youtubeChannelId: string;
+  title: string;
+  description: string | null;
+  handle: string | null;
+  customUrl: string | null;
+  thumbnailUrl: string | null;
+  publishedAt: string | null;
+  country: string | null;
+  uploadsPlaylistId: string | null;
+  subscriberCount: number;
+  subscriberCountExact: string;
+  hiddenSubscriberCount: boolean;
+  videoCount: number;
+  viewCount: number;
+  viewCountExact: string;
+  connectionStatus: YouTubeChannelConnectionStatus;
+  connectedAt: string;
+  disconnectedAt: string | null;
+  lastSyncedAt: string | null;
+  lastSuccessfulSyncAt: string | null;
+  lastSyncErrorCode: string | null;
+  analyticsSyncedAt: string | null;
+  commentsSyncedAt: string | null;
+  syncedVideosCount?: number;
+  updatedAt: string;
+}
+
+export interface YouTubeVideoItem {
+  id: string;
+  workspaceId: string;
+  channelId: string;
+  youtubeVideoId: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string | null;
+  publishedAt: string | null;
+  durationIso: string | null;
+  durationSec: number | null;
+  categoryId: string | null;
+  tags: string[];
+  privacyStatus: string | null;
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+  availabilityStatus: YouTubeAvailabilityStatus;
+  lastSyncedAt: string;
+  updatedAt: string;
+}
+
+export interface MetricSummaryValue {
+  value: number | null;
+  availability: YouTubeMetricAvailability;
+}
+
+export interface YouTubeAnalyticsDailyItem {
+  id: string;
+  channelId: string;
+  metricDate: string;
+  views: number | null;
+  estimatedMinutesWatched: number | null;
+  averageViewDurationSec: number | null;
+  averageViewPercentage: number | null;
+  subscribersGained: number | null;
+  subscribersLost: number | null;
+  estimatedRevenueUsd: number | null;
+  revenueAvailability: YouTubeMetricAvailability;
+  currencyCode: string | null;
+  metricAvailability: {
+    views: YouTubeMetricAvailability;
+    estimatedMinutesWatched: YouTubeMetricAvailability;
+    averageViewDurationSec: YouTubeMetricAvailability;
+    averageViewPercentage: YouTubeMetricAvailability;
+    subscribersGained: YouTubeMetricAvailability;
+    subscribersLost: YouTubeMetricAvailability;
+    estimatedRevenueUsd: YouTubeMetricAvailability;
+  };
+  syncedAt: string;
+}
+
+export interface YouTubeVideoAnalyticsItem {
+  videoId: string;
+  youtubeVideoId: string;
+  title: string;
+  thumbnailUrl: string | null;
+  publishedAt: string | null;
+  views: number | null;
+  estimatedMinutesWatched: number | null;
+  averageViewDurationSec: number | null;
+  averageViewPercentage: number | null;
+  subscribersGained: number | null;
+  subscribersLost: number | null;
+  estimatedRevenueUsd: number | null;
+  revenueAvailability: YouTubeMetricAvailability;
+}
+
+export interface YouTubeAnalyticsReport {
+  channelId: string;
+  startDate: string;
+  endDate: string;
+  daily: YouTubeAnalyticsDailyItem[];
+  summary: {
+    daysWithData: number;
+    views: MetricSummaryValue;
+    estimatedMinutesWatched: MetricSummaryValue;
+    averageViewDurationSec: MetricSummaryValue;
+    averageViewPercentage: MetricSummaryValue;
+    subscribersGained: MetricSummaryValue;
+    subscribersLost: MetricSummaryValue;
+    netSubscribers: MetricSummaryValue;
+    estimatedRevenueUsd: MetricSummaryValue;
+  };
+  videoPerformance: YouTubeVideoAnalyticsItem[];
+}
+
+export interface YouTubeCommentItem {
+  id: string;
+  workspaceId: string;
+  channelId: string;
+  videoId: string;
+  youtubeVideoId: string;
+  videoTitle: string;
+  youtubeCommentId: string;
+  youtubeThreadId: string | null;
+  parentYoutubeCommentId: string | null;
+  isReply: boolean;
+  textDisplay: string;
+  textOriginal: string | null;
+  authorDisplayName: string | null;
+  authorChannelId: string | null;
+  authorProfileImageUrl: string | null;
+  likeCount: number;
+  totalReplyCount: number;
+  publishedAt: string | null;
+  updatedAtRemote: string | null;
+  availabilityStatus: YouTubeAvailabilityStatus;
+  lastSyncedAt: string;
+  replies?: YouTubeCommentItem[];
+}
+
+export interface YouTubeSyncJobItem {
+  id: string;
+  workspaceId: string;
+  channelId: string | null;
+  channelTitle: string | null;
+  accountId: string | null;
+  queueName: string;
+  bullmqJobId: string | null;
+  syncType: YouTubeSyncType;
+  mode: YouTubeSyncMode;
+  priority: number;
+  status: YouTubeSyncJobStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  itemsProcessed: number;
+  quotaUnitsUsed: number;
+  errorCategory: string | null;
+  errorCode: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface YouTubeQuotaReport {
+  quotaDatePacific: string;
+  nextResetAtIso: string;
+  dailyLimit: number;
+  hardStopPct: number;
+  effectiveCap: number;
+  usedUnits: number;
+  remainingUnits: number;
+  remainingBeforeHardStop: number;
+  hardStopReached: boolean;
+  byOperation: Array<{
+    operationName: string;
+    calls: number;
+    units: number;
+  }>;
+  recentFailures: Array<{
+    id: string;
+    channelId: string | null;
+    quotaDate: string;
+    bucket: string;
+    endpoint: string;
+    operationName: string;
+    unitsConsumed: number;
+    status: string;
+    httpStatus: number | null;
+    errorReason: string | null;
+    createdAt: string;
+  }>;
+}
+

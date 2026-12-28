@@ -7,6 +7,7 @@ import { getRuntimeConfig, validateProductionEnvironment } from './server/config
 import { disconnectDatabase, waitForDatabaseReady } from './server/db/prisma.ts';
 import { checkRedisHealth, disconnectRedis } from './server/redis/client.ts';
 import { workspaceRepository } from './server/repositories/workspace.repository.ts';
+import { startYouTubeSyncWorker, stopYouTubeSyncWorker } from './server/youtube/worker.ts';
 
 dotenv.config();
 
@@ -47,6 +48,14 @@ async function startServer() {
   const redisHealth = await checkRedisHealth();
   if (redisHealth.ok) {
     console.log(`[Redis] Connected (${redisHealth.latencyMs}ms).`);
+    if (cfg.youtubeWorkersEnabled) {
+      const worker = startYouTubeSyncWorker();
+      if (worker) {
+        console.log(
+          `[YouTubeWorker] BullMQ worker started (queue=youtube-sync, concurrency=${cfg.youtubeWorkerConcurrency}).`,
+        );
+      }
+    }
   } else if (redisHealth.configured) {
     console.warn(`[Redis] Configured but unreachable during startup: ${redisHealth.error}`);
   }
@@ -82,8 +91,9 @@ async function startServer() {
     shuttingDown = true;
     console.log(`[Shutdown] Received ${signal}. Closing server connections cleanly...`);
     server.close(async () => {
+      await stopYouTubeSyncWorker();
       await Promise.allSettled([disconnectRedis(), disconnectDatabase()]);
-      console.log('[Shutdown] PostgreSQL and Redis connections closed. Exiting.');
+      console.log('[Shutdown] Workers, PostgreSQL, and Redis connections closed. Exiting.');
       process.exit(0);
     });
     setTimeout(() => {
