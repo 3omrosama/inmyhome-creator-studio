@@ -37,6 +37,106 @@ export function isRedisConfigured(): boolean {
   return Boolean(url && /^rediss?:\/\//i.test(url));
 }
 
+export type RedisErrorCategory =
+  | 'auth_failed'
+  | 'connection_refused'
+  | 'connection_reset'
+  | 'dns_lookup_failed'
+  | 'timeout'
+  | 'tls_error'
+  | 'connection_closed'
+  | 'command_error'
+  | 'unknown';
+
+/**
+ * Maps an arbitrary Redis/network error to a fixed, safe operational category.
+ * Never returns raw error messages, URLs, credentials, hostnames, or stack traces.
+ */
+export function classifyRedisError(error: unknown): RedisErrorCategory {
+  if (!error || typeof error !== 'object') {
+    return 'unknown';
+  }
+
+  const record = error as { code?: unknown; name?: unknown; message?: unknown };
+  const code = typeof record.code === 'string' ? record.code.toUpperCase() : '';
+  const name = typeof record.name === 'string' ? record.name.toLowerCase() : '';
+  const message = typeof record.message === 'string' ? record.message.toLowerCase() : '';
+
+  if (code === 'ECONNREFUSED' || message.includes('econnrefused') || message.includes('connection refused')) {
+    return 'connection_refused';
+  }
+  if (code === 'ECONNRESET' || code === 'EPIPE' || message.includes('econnreset') || message.includes('epipe')) {
+    return 'connection_reset';
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || message.includes('enotfound') || message.includes('eai_again')) {
+    return 'dns_lookup_failed';
+  }
+  if (code === 'ETIMEDOUT' || message.includes('etimedout') || message.includes('timed out') || message.includes('timeout')) {
+    return 'timeout';
+  }
+  if (
+    code.startsWith('ERR_TLS_') ||
+    code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+    message.includes('tls') ||
+    message.includes('ssl') ||
+    message.includes('certificate')
+  ) {
+    return 'tls_error';
+  }
+  if (
+    message.includes('noauth') ||
+    message.includes('wrongpass') ||
+    message.includes('invalid username-password') ||
+    message.includes('authentication') ||
+    message.includes('auth failed')
+  ) {
+    return 'auth_failed';
+  }
+  if (message.includes('connection is closed') || message.includes("stream isn't writeable")) {
+    return 'connection_closed';
+  }
+  if (name === 'replyerror') {
+    return 'command_error';
+  }
+
+  return 'unknown';
+}
+
+export interface SafeRedisErrorLogOptions {
+  suppressInTest?: boolean;
+  logger?: (message: string) => void;
+}
+
+/**
+ * Emits a generic, credential-free Redis connection diagnostic containing only a controlled error category.
+ * Never logs raw error messages, exception objects, URLs, hostnames, usernames, or passwords.
+ */
+export function logSafeRedisConnectionError(
+  error: unknown,
+  options: SafeRedisErrorLogOptions = {},
+): void {
+  if (options.suppressInTest && process.env.NODE_ENV === 'test') {
+    return;
+  }
+  const category = classifyRedisError(error);
+  const logFn = options.logger ?? console.error;
+  logFn(`[Redis] connection error (category=${category})`);
+}
+
+export interface RedisErrorEventEmitter {
+  on(event: 'error', listener: (err: unknown) => void): unknown;
+}
+
+export function attachSafeRedisErrorHandler(
+  emitter: RedisErrorEventEmitter,
+  options: SafeRedisErrorLogOptions = { suppressInTest: true },
+): void {
+  emitter.on('error', (err) => {
+    logSafeRedisConnectionError(err, options);
+  });
+}
+
 export function getRedisClient(): Redis | null {
   if (!isRedisConfigured()) {
     return null;
@@ -51,11 +151,7 @@ export function getRedisClient(): Redis | null {
         return Math.min(times * 250, 3000);
       },
     });
-    redisClient.on('error', (err) => {
-      if (process.env.NODE_ENV !== 'test') {
-        console.error('[Redis] connection error:', err.message);
-      }
-    });
+    attachSafeRedisErrorHandler(redisClient, { suppressInTest: true });
   }
   return redisClient;
 }
@@ -97,11 +193,12 @@ export async function checkRedisHealth(): Promise<{
       latencyMs: Date.now() - started,
     };
   } catch (error) {
+    const category = classifyRedisError(error);
     return {
       ok: false,
       configured: true,
       latencyMs: Date.now() - started,
-      error: error instanceof Error ? error.message : 'Redis PING failed.',
+      error: `Redis health check failed (${category}).`,
     };
   }
 }

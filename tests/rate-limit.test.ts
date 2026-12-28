@@ -129,6 +129,24 @@ describe('Production Redis Rate Limiting Fail-Closed (Fix #3 Regression Tests)',
     ).rejects.toThrow(RateLimitBackendUnavailableError);
   });
 
+  it('fails closed using default runtime NODE_ENV=production when REDIS_URL is missing', async () => {
+    const previousRedisUrl = process.env.REDIS_URL;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    delete process.env.REDIS_URL;
+    process.env.NODE_ENV = 'production';
+
+    try {
+      await expect(
+        consumeRateLimit('auth:login:10.0.0.9:admin@nds.local', 10, 900),
+      ).rejects.toThrow(RateLimitBackendUnavailableError);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      if (previousRedisUrl !== undefined) {
+        process.env.REDIS_URL = previousRedisUrl;
+      }
+    }
+  });
+
   it('fails closed in production when a Redis command throws and does not leak Redis credentials in errors or logs', async () => {
     const sensitiveSecret = 'super_secret_redis_password_999';
     const failingRedis: RateLimitRedisClient = {
