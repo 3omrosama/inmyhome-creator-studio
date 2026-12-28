@@ -145,6 +145,15 @@ export async function cacheDelete(key: string): Promise<void> {
   }
 }
 
+export class RateLimitBackendUnavailableError extends Error {
+  readonly code = 'RATE_LIMIT_BACKEND_UNAVAILABLE';
+
+  constructor(message = 'Rate limiting infrastructure is temporarily unavailable.') {
+    super(message);
+    this.name = 'RateLimitBackendUnavailableError';
+  }
+}
+
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
@@ -152,19 +161,47 @@ export interface RateLimitResult {
   backend: 'redis' | 'memory_fallback';
 }
 
+export interface RateLimitRedisClient {
+  status: string;
+  connect(): Promise<unknown>;
+  incr(key: string): Promise<number>;
+  expire(key: string, seconds: number): Promise<number>;
+  ttl(key: string): Promise<number>;
+}
+
+export interface ConsumeRateLimitOptions {
+  isProduction?: boolean;
+  redisClientOverride?: RateLimitRedisClient | null;
+}
+
+function logSafeRateLimitDiagnostic(reason: string, bucketPrefix: string): void {
+  if (process.env.NODE_ENV !== 'test') {
+    console.error(`[RateLimit] ${reason} (scope=${bucketPrefix})`);
+  }
+}
+
 /**
  * Fixed-window rate limiter backed by Redis (atomic INCR + EXPIRE).
- * Falls back to in-memory tracking only if Redis is unavailable in non-production environments.
+ * - In production: Redis is strictly authoritative. If Redis is unconfigured,
+ *   disconnected, or any command fails, throws RateLimitBackendUnavailableError (fail closed).
+ * - In development/test: falls back to in-memory tracking when Redis is unavailable.
  */
 export async function consumeRateLimit(
   bucketKey: string,
   maxAttempts: number,
   windowSeconds: number,
+  options: ConsumeRateLimitOptions = {},
 ): Promise<RateLimitResult> {
-  const client = getRedisClient();
+  const isProd = options.isProduction ?? process.env.NODE_ENV === 'production';
+  const bucketScope = bucketKey.split(':').slice(0, 2).join(':') || 'auth';
+  const client: RateLimitRedisClient | null =
+    options.redisClientOverride !== undefined ? options.redisClientOverride : getRedisClient();
+
   if (client) {
     try {
-      if (client.status === 'wait') await client.connect();
+      if (client.status === 'wait') {
+        await client.connect();
+      }
       const redisKey = `nds:rl:${bucketKey}`;
       const count = await client.incr(redisKey);
       if (count === 1) {
@@ -179,8 +216,22 @@ export async function consumeRateLimit(
         backend: 'redis',
       };
     } catch {
-      // Fall through to memory fallback if Redis is momentarily down
+      logSafeRateLimitDiagnostic(
+        isProd
+          ? 'Redis rate-limit operation failed in production; failing closed'
+          : 'Redis rate-limit operation failed in non-production; using memory fallback',
+        bucketScope,
+      );
+      if (isProd) {
+        throw new RateLimitBackendUnavailableError();
+      }
     }
+  } else if (isProd) {
+    logSafeRateLimitDiagnostic(
+      'Redis rate-limit backend is not configured or unavailable in production; failing closed',
+      bucketScope,
+    );
+    throw new RateLimitBackendUnavailableError();
   }
 
   const now = Date.now();

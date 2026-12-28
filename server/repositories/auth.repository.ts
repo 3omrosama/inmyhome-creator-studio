@@ -192,9 +192,20 @@ export class AuthRepository {
   }
 
   async findActiveSessionByTokenHash(tokenHash: string): Promise<PersistedSession | null> {
+    const validRoles = new Set<WorkspaceRole>([
+      WorkspaceRole.OWNER,
+      WorkspaceRole.ADMIN,
+      WorkspaceRole.EDITOR,
+      WorkspaceRole.APPROVER,
+      WorkspaceRole.VIEWER,
+    ]);
+
     const session = await this.db.authSession.findUnique({
       where: { tokenHash },
       include: {
+        workspace: {
+          select: { id: true },
+        },
         user: {
           include: {
             memberships: true,
@@ -206,9 +217,16 @@ export class AuthRepository {
     if (!session) return null;
     if (session.revokedAt !== null) return null;
     if (session.expiresAt.getTime() <= Date.now()) return null;
+    if (!session.user || !session.workspace || session.workspace.id !== session.workspaceId) {
+      return null;
+    }
 
-    const membership = session.user.memberships.find((m) => m.workspaceId === session.workspaceId);
-    const role = (membership?.role ?? WorkspaceRole.OWNER) as UserRole;
+    const membership = session.user.memberships.find(
+      (m) => m.workspaceId === session.workspaceId && m.userId === session.userId,
+    );
+    if (!membership || !validRoles.has(membership.role)) {
+      return null;
+    }
 
     return {
       id: session.id,
@@ -216,7 +234,7 @@ export class AuthRepository {
       workspaceId: session.workspaceId,
       email: session.user.email,
       displayName: session.user.displayName,
-      role,
+      role: membership.role as UserRole,
       tokenHash: session.tokenHash,
       csrfTokenHash: session.csrfTokenHash,
       ipAddress: session.ipAddress,

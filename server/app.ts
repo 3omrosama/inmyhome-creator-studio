@@ -20,6 +20,7 @@ import { isEncryptionKeyConfigured } from './crypto.ts';
 import { checkDatabaseHealth } from './db/prisma.ts';
 import {
   checkRedisHealth,
+  consumeRateLimit,
   isRedisConfigured,
   listRegisteredQueueNames,
 } from './redis/client.ts';
@@ -58,6 +59,7 @@ export interface AppDependencies {
   orchestrator?: AiOrchestrator;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
+  rateLimiter?: typeof consumeRateLimit;
 }
 
 function sendOk(res: Response, data: unknown, status = 200) {
@@ -90,6 +92,7 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     authRepo: overrides.authRepo ?? authRepository,
     workspaceRepo: overrides.workspaceRepo ?? workspaceRepository,
     auditRepo: overrides.auditRepo ?? auditRepository,
+    rateLimiter: overrides.rateLimiter ?? consumeRateLimit,
   };
   const aiRepo = overrides.aiRepo ?? aiRepository;
   const orchestrator = overrides.orchestrator ?? aiOrchestrator;

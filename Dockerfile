@@ -6,8 +6,8 @@ WORKDIR /app
 
 RUN apk add --no-cache openssl
 
-COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY . .
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npm run build

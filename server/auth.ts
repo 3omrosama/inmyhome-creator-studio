@@ -7,7 +7,11 @@ import {
   timingSafeCompareSecret,
   verifyPassword,
 } from './crypto.ts';
-import { consumeRateLimit } from './redis/client.ts';
+import {
+  consumeRateLimit,
+  RateLimitBackendUnavailableError,
+  type RateLimitResult,
+} from './redis/client.ts';
 import { auditRepository, type AuditRepository } from './repositories/audit.repository.ts';
 import { authRepository, type AuthRepository } from './repositories/auth.repository.ts';
 import {
@@ -37,12 +41,18 @@ export interface AuthDependencies {
   authRepo: AuthRepository;
   workspaceRepo: WorkspaceRepository;
   auditRepo: AuditRepository;
+  rateLimiter?: (
+    bucketKey: string,
+    maxAttempts: number,
+    windowSeconds: number,
+  ) => Promise<RateLimitResult>;
 }
 
 const defaultDeps: AuthDependencies = {
   authRepo: authRepository,
   workspaceRepo: workspaceRepository,
   auditRepo: auditRepository,
+  rateLimiter: consumeRateLimit,
 };
 
 export function getClientIp(req: Request): string {
@@ -141,7 +151,21 @@ export async function bootstrapAdminAccount(
   },
   deps: AuthDependencies = defaultDeps,
 ): Promise<AuthActionResult | AuthActionError> {
-  const rate = await consumeRateLimit(`auth:bootstrap:${params.ipAddress}`, 5, 900);
+  const checkRate = deps.rateLimiter ?? consumeRateLimit;
+  let rate: RateLimitResult;
+  try {
+    rate = await checkRate(`auth:bootstrap:${params.ipAddress}`, 5, 900);
+  } catch (err) {
+    if (err instanceof RateLimitBackendUnavailableError) {
+      return {
+        ok: false,
+        status: 503,
+        code: 'RATE_LIMIT_UNAVAILABLE',
+        error: 'Authentication service is temporarily unavailable. Please try again shortly.',
+      };
+    }
+    throw err;
+  }
   if (!rate.allowed) {
     return {
       ok: false,
@@ -265,7 +289,21 @@ export async function loginAdminAccount(
 ): Promise<AuthActionResult | AuthActionError> {
   const cleanEmail = params.email.trim().toLowerCase();
   const rateKey = `auth:login:${params.ipAddress}:${cleanEmail || 'env'}`;
-  const rate = await consumeRateLimit(rateKey, 10, 900);
+  const checkRate = deps.rateLimiter ?? consumeRateLimit;
+  let rate: RateLimitResult;
+  try {
+    rate = await checkRate(rateKey, 10, 900);
+  } catch (err) {
+    if (err instanceof RateLimitBackendUnavailableError) {
+      return {
+        ok: false,
+        status: 503,
+        code: 'RATE_LIMIT_UNAVAILABLE',
+        error: 'Authentication service is temporarily unavailable. Please try again shortly.',
+      };
+    }
+    throw err;
+  }
 
   const workspace = await deps.workspaceRepo.ensurePrimaryWorkspace();
 
