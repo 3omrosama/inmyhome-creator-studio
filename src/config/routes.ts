@@ -46,6 +46,12 @@ const EXTRA_ALIASES: Record<string, ModuleId> = {
   '/media/processing': 'video-processing',
   '/studio/chapters': 'chapters-generator',
   '/studio/shorts': 'shorts-discovery',
+  // Phase 6 aliases
+  '/publishing': 'publishing-workflow',
+  '/publishing/packages': 'publishing-workflow',
+  '/publishing/approvals': 'approval-management',
+  '/publishing/calendar': 'content-calendar',
+  '/publishing/preflight': 'publishing-workflow',
 };
 
 export function normalizePathname(pathname: string): string {
@@ -108,6 +114,21 @@ export function resolveModuleFromPath(pathname: string): ModuleId {
     return 'shorts-discovery';
   }
 
+  // Nested Phase 6 routes
+  if (
+    normalized.startsWith('/publishing/packages/') ||
+    normalized.startsWith('/publishing/preflight/') ||
+    normalized.startsWith('/governance/publishing/')
+  ) {
+    return 'publishing-workflow';
+  }
+  if (
+    normalized.startsWith('/publishing/approvals/') ||
+    normalized.startsWith('/governance/approvals/')
+  ) {
+    return 'approval-management';
+  }
+
   return 'dashboard';
 }
 
@@ -157,3 +178,19 @@ export function resolvePhase5TargetFromPath(pathname: string): {
   return { mediaAssetId, mediaTab, chaptersVideoId, shortsVideoId };
 }
 
+export function resolvePhase6TargetFromPath(pathname: string): {
+  packageId: string | null;
+  openPreflight: boolean;
+} {
+  const normalized = normalizePathname(pathname);
+  const preflightPackageId = extractNestedIdFromPath(normalized, '/publishing/preflight');
+  if (preflightPackageId) {
+    return { packageId: preflightPackageId, openPreflight: true };
+  }
+  const packageId =
+    extractNestedIdFromPath(normalized, '/publishing/packages') ||
+    extractNestedIdFromPath(normalized, '/governance/publishing') ||
+    extractNestedIdFromPath(normalized, '/publishing/approvals') ||
+    extractNestedIdFromPath(normalized, '/governance/approvals');
+  return { packageId, openPreflight: false };
+}

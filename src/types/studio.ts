@@ -1377,5 +1377,228 @@ export interface ShortsCandidate {
   updatedAt: string;
 }
 
+// ==============================================================================
+// Phase 6 — Publishing Workflow, Approval Management, Calendar & Preflight
+// ==============================================================================
 
+export type PublishingContentType = 'VIDEO' | 'SHORT';
+export type PublishingPackageStatus =
+  | 'DRAFT'
+  | 'IN_REVIEW'
+  | 'CHANGES_REQUESTED'
+  | 'APPROVED'
+  | 'SCHEDULED'
+  | 'READY_TO_PUBLISH'
+  | 'EXTERNAL_PUBLISHING_DISABLED'
+  | 'CANCELLED'
+  | 'ARCHIVED';
+export type PublishingVisibility = 'PUBLIC' | 'UNLISTED' | 'PRIVATE';
+export type PublishingApprovalDecisionType =
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'CHANGES_REQUESTED'
+  | 'WITHDRAWN'
+  | 'CANCELLED'
+  | 'INVALIDATED';
+export type PublishingScheduleStatus = 'SCHEDULED' | 'CANCELLED' | 'INVALIDATED' | 'RESCHEDULED';
+export type PublishingReadinessStatus =
+  | 'READY'
+  | 'BLOCKED'
+  | 'NEEDS_REVIEW'
+  | 'WARNING'
+  | 'UNAVAILABLE';
+export type PublishingCheckStatus =
+  | 'VALID'
+  | 'INVALID'
+  | 'WARNING'
+  | 'UNAVAILABLE'
+  | 'NOT_APPLICABLE';
 
+export interface PublishingPackageReferencesSummary {
+  targetChannel: { id: string; youtubeChannelId: string; title: string; connectionStatus: string } | null;
+  sourceYouTubeVideo: { id: string; youtubeVideoId: string; title: string } | null;
+  draft: { id: string; title: string; type: ContentDraftType; status: ContentDraftStatus; currentVersionNumber: number } | null;
+  scriptDraft: { id: string; title: string; status: ContentDraftStatus; currentVersionNumber: number } | null;
+  videoAsset: { id: string; title: string; status: MediaAssetStatus; mimeType: string; durationSec: number | null; aspectRatio: string | null } | null;
+  thumbnailAsset: { id: string; title: string; status: MediaAssetStatus; mimeType: string; width: number | null; height: number | null } | null;
+  chapterDraft: { id: string; title: string; status: ChapterDraftStatus; version: number; itemCount: number } | null;
+  shortsCandidate: { id: string; title: string; status: ShortsCandidateStatus; durationSec: number; aspectRatio: string; version: number } | null;
+}
+
+export interface PublishingSchedule {
+  id: string;
+  workspaceId: string;
+  packageId: string;
+  packageTitle?: string;
+  packageStatus?: PublishingPackageStatus;
+  packageContentType?: PublishingContentType;
+  packageVersion: number;
+  targetChannelId: string | null;
+  targetChannelTitle?: string | null;
+  scheduledAtUtc: string;
+  scheduledAtLocal: string;
+  timezone: string;
+  durationMinutes: number;
+  status: PublishingScheduleStatus;
+  notes: string | null;
+  invalidationReason: string | null;
+  cancelledAt: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublishingScheduleHistory {
+  id: string;
+  scheduleId: string;
+  packageId: string;
+  eventType: string;
+  previousScheduledAtUtc: string | null;
+  newScheduledAtUtc: string | null;
+  previousTimezone: string | null;
+  newTimezone: string | null;
+  previousStatus: PublishingScheduleStatus | null;
+  newStatus: PublishingScheduleStatus;
+  reason: string | null;
+  actorUserId: string;
+  createdAt: string;
+}
+
+export interface PublishingPackage {
+  id: string;
+  workspaceId: string;
+  contentType: PublishingContentType;
+  status: PublishingPackageStatus;
+  version: number;
+  title: string;
+  description: string;
+  tags: string[];
+  visibility: PublishingVisibility;
+  categoryId: string | null;
+  language: string;
+  intendedPublishAt: string | null;
+  timezone: string;
+  targetChannelId: string | null;
+  sourceYouTubeVideoId: string | null;
+  draftId: string | null;
+  draftVersionRef: number | null;
+  scriptDraftId: string | null;
+  scriptDraftVersionRef: number | null;
+  videoAssetId: string | null;
+  thumbnailAssetId: string | null;
+  chapterDraftId: string | null;
+  chapterDraftVersionRef: number | null;
+  shortsCandidateId: string | null;
+  shortsCandidateVersion: number | null;
+  includeChapters: boolean;
+  contentDigest: string;
+  approvedVersion: number | null;
+  approvedDigest: string | null;
+  hasValidApproval: boolean;
+  isApprovalStale: boolean;
+  approvalInvalidatedAt: string | null;
+  approvalInvalidationNote: string | null;
+  latestReadinessStatus: PublishingReadinessStatus | null;
+  latestReadinessVersion: number | null;
+  isReadinessStale: boolean;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+  internalNotes: string | null;
+  createdByUserId: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  references?: PublishingPackageReferencesSummary;
+  activeSchedule?: PublishingSchedule | null;
+}
+
+export interface PublishingPackageVersion {
+  id: string;
+  packageId: string;
+  version: number;
+  contentDigest: string;
+  snapshot: Record<string, unknown>;
+  changedFields: string[];
+  isSubstantiveChange: boolean;
+  changeSummary: string | null;
+  createdByUserId: string;
+  createdAt: string;
+}
+
+export interface PublishingApprovalDecision {
+  id: string;
+  packageId: string;
+  packageTitle?: string;
+  packageVersion: number;
+  contentDigest: string;
+  decision: PublishingApprovalDecisionType;
+  actorUserId: string;
+  actorEmail: string;
+  actorRole: string;
+  comment: string | null;
+  isCurrent: boolean;
+  invalidatedAt: string | null;
+  invalidationReason: string | null;
+  decidedAt: string;
+}
+
+export interface PublishingPreflightCheck {
+  id?: string;
+  checkId: string;
+  category: 'metadata' | 'media' | 'chapters' | 'shorts' | 'channel' | 'approval' | 'safety';
+  status: PublishingCheckStatus;
+  blocking: boolean;
+  label: string;
+  explanation: string;
+  sourceRef: string | null;
+  constraintSource: string | null;
+  checkedAt: string;
+}
+
+export interface PublishingPreflightRun {
+  id: string;
+  workspaceId: string;
+  packageId: string;
+  packageVersion: number;
+  contentDigest: string;
+  overallStatus: PublishingReadinessStatus;
+  isStale: boolean;
+  blockingCount: number;
+  warningCount: number;
+  unavailableCount: number;
+  validCount: number;
+  summaryMessage: string;
+  triggeredByUserId: string;
+  checkedAt: string;
+  checks: PublishingPreflightCheck[];
+}
+
+export interface PublishingCalendarResponse {
+  view: 'month' | 'week' | 'agenda';
+  timezone: string;
+  rangeStartUtc: string;
+  rangeEndUtc: string;
+  externalPublishingNotice: string;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+  schedules: PublishingSchedule[];
+  unscheduledApprovedPackages: PublishingPackage[];
+  draftPackages: PublishingPackage[];
+  conflicts: Array<{
+    scheduleIdA: string;
+    scheduleIdB: string;
+    reason: string;
+    scheduledAtUtc: string;
+  }>;
+}
+
+export type PublishingExportFormat = 'json' | 'markdown' | 'text';
+
+export interface PublishingExportResult {
+  packageId: string;
+  packageVersion: number;
+  format: PublishingExportFormat;
+  filename: string;
+  mimeType: string;
+  exportedAt: string;
+  content: string;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+}

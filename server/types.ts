@@ -1059,5 +1059,238 @@ export interface ShortsCandidateDto {
   updatedAt: string;
 }
 
+// ==============================================================================
+// Phase 6 — Publishing Workflow & Approval Management DTOs
+// ==============================================================================
 
+export type PublishingContentTypeDto = 'VIDEO' | 'SHORT';
 
+export type PublishingPackageStatusDto =
+  | 'DRAFT'
+  | 'IN_REVIEW'
+  | 'CHANGES_REQUESTED'
+  | 'APPROVED'
+  | 'SCHEDULED'
+  | 'READY_TO_PUBLISH'
+  | 'EXTERNAL_PUBLISHING_DISABLED'
+  | 'CANCELLED'
+  | 'ARCHIVED';
+
+export type PublishingVisibilityDto = 'PUBLIC' | 'UNLISTED' | 'PRIVATE';
+
+export type PublishingApprovalDecisionTypeDto =
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'CHANGES_REQUESTED'
+  | 'WITHDRAWN'
+  | 'CANCELLED'
+  | 'INVALIDATED';
+
+export type PublishingScheduleStatusDto =
+  | 'SCHEDULED'
+  | 'CANCELLED'
+  | 'INVALIDATED'
+  | 'RESCHEDULED';
+
+export type PublishingReadinessStatusDto =
+  | 'READY'
+  | 'BLOCKED'
+  | 'NEEDS_REVIEW'
+  | 'WARNING'
+  | 'UNAVAILABLE';
+
+export type PublishingCheckStatusDto =
+  | 'VALID'
+  | 'INVALID'
+  | 'WARNING'
+  | 'UNAVAILABLE'
+  | 'NOT_APPLICABLE';
+
+export interface PublishingPackageReferencesSummaryDto {
+  targetChannel: { id: string; youtubeChannelId: string; title: string; connectionStatus: string } | null;
+  sourceYouTubeVideo: { id: string; youtubeVideoId: string; title: string } | null;
+  draft: { id: string; title: string; type: ContentDraftTypeDto; status: ContentDraftStatusDto; currentVersionNumber: number } | null;
+  scriptDraft: { id: string; title: string; status: ContentDraftStatusDto; currentVersionNumber: number } | null;
+  videoAsset: { id: string; title: string; status: MediaAssetStatusDto; mimeType: string; durationSec: number | null; aspectRatio: string | null } | null;
+  thumbnailAsset: { id: string; title: string; status: MediaAssetStatusDto; mimeType: string; width: number | null; height: number | null } | null;
+  chapterDraft: { id: string; title: string; status: ChapterDraftStatusDto; version: number; itemCount: number } | null;
+  shortsCandidate: { id: string; title: string; status: ShortsCandidateStatusDto; durationSec: number; aspectRatio: string; version: number } | null;
+}
+
+export interface PublishingPackageDto {
+  id: string;
+  workspaceId: string;
+  contentType: PublishingContentTypeDto;
+  status: PublishingPackageStatusDto;
+  version: number;
+  title: string;
+  description: string;
+  tags: string[];
+  visibility: PublishingVisibilityDto;
+  categoryId: string | null;
+  language: string;
+  intendedPublishAt: string | null;
+  timezone: string;
+  targetChannelId: string | null;
+  sourceYouTubeVideoId: string | null;
+  draftId: string | null;
+  draftVersionRef: number | null;
+  scriptDraftId: string | null;
+  scriptDraftVersionRef: number | null;
+  videoAssetId: string | null;
+  thumbnailAssetId: string | null;
+  chapterDraftId: string | null;
+  chapterDraftVersionRef: number | null;
+  shortsCandidateId: string | null;
+  shortsCandidateVersion: number | null;
+  includeChapters: boolean;
+  contentDigest: string;
+  approvedVersion: number | null;
+  approvedDigest: string | null;
+  hasValidApproval: boolean;
+  isApprovalStale: boolean;
+  approvalInvalidatedAt: string | null;
+  approvalInvalidationNote: string | null;
+  latestReadinessStatus: PublishingReadinessStatusDto | null;
+  latestReadinessVersion: number | null;
+  isReadinessStale: boolean;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+  internalNotes: string | null;
+  createdByUserId: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  references?: PublishingPackageReferencesSummaryDto;
+  activeSchedule?: PublishingScheduleDto | null;
+}
+
+export interface PublishingPackageVersionDto {
+  id: string;
+  packageId: string;
+  version: number;
+  contentDigest: string;
+  snapshot: Record<string, unknown>;
+  changedFields: string[];
+  isSubstantiveChange: boolean;
+  changeSummary: string | null;
+  createdByUserId: string;
+  createdAt: string;
+}
+
+export interface PublishingApprovalDecisionDto {
+  id: string;
+  packageId: string;
+  packageTitle?: string;
+  packageVersion: number;
+  contentDigest: string;
+  decision: PublishingApprovalDecisionTypeDto;
+  actorUserId: string;
+  actorEmail: string;
+  actorRole: UserRole;
+  comment: string | null;
+  isCurrent: boolean;
+  invalidatedAt: string | null;
+  invalidationReason: string | null;
+  decidedAt: string;
+}
+
+export interface PublishingScheduleDto {
+  id: string;
+  workspaceId: string;
+  packageId: string;
+  packageTitle?: string;
+  packageStatus?: PublishingPackageStatusDto;
+  packageContentType?: PublishingContentTypeDto;
+  packageVersion: number;
+  targetChannelId: string | null;
+  targetChannelTitle?: string | null;
+  scheduledAtUtc: string;
+  scheduledAtLocal: string;
+  timezone: string;
+  durationMinutes: number;
+  status: PublishingScheduleStatusDto;
+  notes: string | null;
+  invalidationReason: string | null;
+  cancelledAt: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublishingScheduleHistoryDto {
+  id: string;
+  scheduleId: string;
+  packageId: string;
+  eventType: string;
+  previousScheduledAtUtc: string | null;
+  newScheduledAtUtc: string | null;
+  previousTimezone: string | null;
+  newTimezone: string | null;
+  previousStatus: PublishingScheduleStatusDto | null;
+  newStatus: PublishingScheduleStatusDto;
+  reason: string | null;
+  actorUserId: string;
+  createdAt: string;
+}
+
+export interface PublishingPreflightCheckDto {
+  id?: string;
+  checkId: string;
+  category: 'metadata' | 'media' | 'chapters' | 'shorts' | 'channel' | 'approval' | 'safety';
+  status: PublishingCheckStatusDto;
+  blocking: boolean;
+  label: string;
+  explanation: string;
+  sourceRef: string | null;
+  constraintSource: string | null;
+  checkedAt: string;
+}
+
+export interface PublishingPreflightRunDto {
+  id: string;
+  workspaceId: string;
+  packageId: string;
+  packageVersion: number;
+  contentDigest: string;
+  overallStatus: PublishingReadinessStatusDto;
+  isStale: boolean;
+  blockingCount: number;
+  warningCount: number;
+  unavailableCount: number;
+  validCount: number;
+  summaryMessage: string;
+  triggeredByUserId: string;
+  checkedAt: string;
+  checks: PublishingPreflightCheckDto[];
+}
+
+export interface PublishingCalendarResponseDto {
+  view: 'month' | 'week' | 'agenda';
+  timezone: string;
+  rangeStartUtc: string;
+  rangeEndUtc: string;
+  externalPublishingNotice: string;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+  schedules: PublishingScheduleDto[];
+  unscheduledApprovedPackages: PublishingPackageDto[];
+  draftPackages: PublishingPackageDto[];
+  conflicts: Array<{
+    scheduleIdA: string;
+    scheduleIdB: string;
+    reason: string;
+    scheduledAtUtc: string;
+  }>;
+}
+
+export type PublishingExportFormatDto = 'json' | 'markdown' | 'text';
+
+export interface PublishingExportResultDto {
+  packageId: string;
+  packageVersion: number;
+  format: PublishingExportFormatDto;
+  filename: string;
+  mimeType: string;
+  exportedAt: string;
+  content: string;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+}

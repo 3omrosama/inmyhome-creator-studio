@@ -77,6 +77,8 @@ import { MediaService } from './media/media.service.ts';
 import { ensureMediaStorageWritable } from './media/storage.ts';
 import { enqueueVideoMediaJob, readMediaWorkerHeartbeat } from './media/worker.ts';
 import { ShortsService } from './shorts/shorts.service.ts';
+import { createPublishingRouter } from './routes/publishing.routes.ts';
+import { PublishingService, publishingService } from './publishing/publishing.service.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
 import { youtubeOAuthService, type YouTubeOAuthService } from './youtube/oauth.service.ts';
 import { youtubeQuotaService, type YouTubeQuotaService } from './youtube/quota.service.ts';
@@ -122,6 +124,7 @@ export interface AppDependencies {
   mediaService?: MediaService;
   chaptersService?: ChaptersService;
   shortsService?: ShortsService;
+  publishingService?: PublishingService;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
   rateLimiter?: typeof consumeRateLimit;
@@ -218,6 +221,7 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
           enqueueVideoMediaJob({ kind: 'shorts_render', ...payload }),
       },
     });
+  const publishingSvc = overrides.publishingService ?? publishingService;
   const dbHealthCheck = overrides.checkDb ?? checkDatabaseHealth;
   const redisHealthCheck = overrides.checkRedis ?? checkRedisHealth;
   const requireAuth = createRequireAuthMiddleware(authDeps);
@@ -491,9 +495,9 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
 
         sendOk(res, {
           phase: {
-            currentPhase: 5,
+            currentPhase: 6,
             totalPhases: 7,
-            implementedModulesCount: 17,
+            implementedModulesCount: 20,
             totalModulesCount: 21,
           },
           infrastructure: {
@@ -1001,6 +1005,18 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     createShortsCandidatesRouter({
       requireAuth,
       service: shortsSvc,
+    }),
+  );
+
+  // ============================================================================
+  // Phase 6: Publishing Workflow, Approval Management, Calendar & Preflight
+  // (External YouTube publishing is hard-disabled in this phase.)
+  // ============================================================================
+  app.use(
+    '/api/v1/publishing',
+    createPublishingRouter({
+      requireAuth,
+      service: publishingSvc,
     }),
   );
 

@@ -718,6 +718,137 @@ export interface TranslationDictionary {
       excerptTitle: string;
     };
   };
+  phase6: {
+    disabledBannerTitle: string;
+    disabledBannerBody: string;
+    internalScheduleNotice: string;
+    statusLabels: {
+      DRAFT: string;
+      IN_REVIEW: string;
+      CHANGES_REQUESTED: string;
+      APPROVED: string;
+      SCHEDULED: string;
+      READY_TO_PUBLISH: string;
+      EXTERNAL_PUBLISHING_DISABLED: string;
+      CANCELLED: string;
+      ARCHIVED: string;
+    };
+    readinessLabels: {
+      READY: string;
+      BLOCKED: string;
+      NEEDS_REVIEW: string;
+      WARNING: string;
+      UNAVAILABLE: string;
+    };
+    checkStatusLabels: {
+      VALID: string;
+      INVALID: string;
+      WARNING: string;
+      UNAVAILABLE: string;
+      NOT_APPLICABLE: string;
+    };
+    decisionLabels: {
+      SUBMITTED: string;
+      APPROVED: string;
+      CHANGES_REQUESTED: string;
+      WITHDRAWN: string;
+      CANCELLED: string;
+      INVALIDATED: string;
+    };
+    workspace: {
+      heading: string;
+      subheading: string;
+      createPackageBtn: string;
+      searchPlaceholder: string;
+      allStatuses: string;
+      allTypes: string;
+      noPackagesTitle: string;
+      noPackagesBody: string;
+      tabDetails: string;
+      tabPreflight: string;
+      tabHistory: string;
+      tabApprovals: string;
+      fieldTitle: string;
+      fieldDescription: string;
+      fieldTags: string;
+      fieldContentType: string;
+      fieldVisibility: string;
+      fieldLanguage: string;
+      fieldTimezone: string;
+      fieldChannel: string;
+      fieldVideoAsset: string;
+      fieldThumbnailAsset: string;
+      fieldDraft: string;
+      fieldScriptDraft: string;
+      fieldChapterDraft: string;
+      fieldShortsCandidate: string;
+      fieldIncludeChapters: string;
+      fieldNotes: string;
+      saveBtn: string;
+      saving: string;
+      submitReviewBtn: string;
+      withdrawReviewBtn: string;
+      deleteBtn: string;
+      deleteConfirm: string;
+      runPreflightBtn: string;
+      runningPreflight: string;
+      exportJson: string;
+      exportMarkdown: string;
+      exportText: string;
+      exportModalTitle: string;
+      copyContent: string;
+      downloadFile: string;
+      staleApprovalBanner: string;
+      stalePreflightBanner: string;
+      externalPublishingDisabledBtn: string;
+      openApprovals: string;
+      openCalendar: string;
+      noSelection: string;
+    };
+    approvals: {
+      heading: string;
+      subheading: string;
+      pendingTab: string;
+      historyTab: string;
+      noPendingTitle: string;
+      noPendingBody: string;
+      commentLabel: string;
+      commentPlaceholder: string;
+      approveBtn: string;
+      requestChangesBtn: string;
+      cancelApprovalBtn: string;
+      staleWarning: string;
+      versionBoundNote: string;
+      colActor: string;
+      colDecision: string;
+      colVersion: string;
+      colComment: string;
+      colDate: string;
+    };
+    calendar: {
+      heading: string;
+      subheading: string;
+      viewMonth: string;
+      viewWeek: string;
+      viewAgenda: string;
+      timezoneLabel: string;
+      unscheduledApprovedTitle: string;
+      draftsTitle: string;
+      noSchedulesTitle: string;
+      noSchedulesBody: string;
+      scheduleBtn: string;
+      rescheduleBtn: string;
+      cancelScheduleBtn: string;
+      conflictWarning: string;
+      modalScheduleTitle: string;
+      dateTimeLabel: string;
+      durationLabel: string;
+      notesLabel: string;
+      reasonLabel: string;
+      confirmSchedule: string;
+      confirmReschedule: string;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
@@ -1620,6 +1751,138 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         excerptTitle: 'Transcript Excerpt',
       },
     },
+    phase6: {
+      disabledBannerTitle: 'External YouTube publishing is disabled in this phase.',
+      disabledBannerBody:
+        'Packages, approvals, preflight checks, internal calendar schedules, and local exports remain strictly inside NDS Creator Studio. No YouTube upload or remote mutation occurs.',
+      internalScheduleNotice: 'Internal schedule only — no external YouTube upload will occur.',
+      statusLabels: {
+        DRAFT: 'Draft',
+        IN_REVIEW: 'In Review',
+        CHANGES_REQUESTED: 'Changes Requested',
+        APPROVED: 'Approved',
+        SCHEDULED: 'Scheduled (Internal)',
+        READY_TO_PUBLISH: 'Ready for Handoff',
+        EXTERNAL_PUBLISHING_DISABLED: 'External Publishing Disabled',
+        CANCELLED: 'Cancelled',
+        ARCHIVED: 'Archived',
+      },
+      readinessLabels: {
+        READY: 'Ready',
+        BLOCKED: 'Blocked',
+        NEEDS_REVIEW: 'Needs Review',
+        WARNING: 'Ready with Warnings',
+        UNAVAILABLE: 'Unavailable',
+      },
+      checkStatusLabels: {
+        VALID: 'Valid',
+        INVALID: 'Invalid',
+        WARNING: 'Warning',
+        UNAVAILABLE: 'Unavailable',
+        NOT_APPLICABLE: 'Not Applicable',
+      },
+      decisionLabels: {
+        SUBMITTED: 'Submitted for Review',
+        APPROVED: 'Approved',
+        CHANGES_REQUESTED: 'Changes Requested',
+        WITHDRAWN: 'Review Withdrawn',
+        CANCELLED: 'Approval Cancelled',
+        INVALIDATED: 'Invalidated by Edit',
+      },
+      workspace: {
+        heading: 'Publishing Workspace',
+        subheading: 'Assemble versioned video and Shorts release packages, link Phase 2–5 sources, run preflight validation, and export safe local handoff files.',
+        createPackageBtn: 'New Package',
+        searchPlaceholder: 'Search packages by title or description...',
+        allStatuses: 'All Statuses',
+        allTypes: 'All Types',
+        noPackagesTitle: 'No publishing packages yet',
+        noPackagesBody: 'Create a publishing package to link your approved scripts, drafts, media assets, chapters, or Shorts candidates.',
+        tabDetails: 'Package Details',
+        tabPreflight: 'Preflight Readiness',
+        tabHistory: 'Version History',
+        tabApprovals: 'Approval Log',
+        fieldTitle: 'Title',
+        fieldDescription: 'Description',
+        fieldTags: 'Tags (comma-separated)',
+        fieldContentType: 'Content Type',
+        fieldVisibility: 'Visibility Preference',
+        fieldLanguage: 'Language',
+        fieldTimezone: 'Timezone (IANA)',
+        fieldChannel: 'Target Channel (Optional)',
+        fieldVideoAsset: 'Video Media Asset (Optional)',
+        fieldThumbnailAsset: 'Thumbnail Asset (Optional)',
+        fieldDraft: 'Draft Library Item (Optional)',
+        fieldScriptDraft: 'Approved Script (Optional)',
+        fieldChapterDraft: 'Chapters Draft (Optional)',
+        fieldShortsCandidate: 'Shorts Candidate (Optional)',
+        fieldIncludeChapters: 'Include chapters in preflight and export',
+        fieldNotes: 'Internal Notes',
+        saveBtn: 'Save New Version',
+        saving: 'Saving...',
+        submitReviewBtn: 'Submit for Review',
+        withdrawReviewBtn: 'Withdraw Review',
+        deleteBtn: 'Delete Package',
+        deleteConfirm: 'Permanently delete this publishing package and its version history?',
+        runPreflightBtn: 'Run Preflight Checks',
+        runningPreflight: 'Running Preflight...',
+        exportJson: 'Export JSON',
+        exportMarkdown: 'Export Markdown',
+        exportText: 'Export Plain Text',
+        exportModalTitle: 'Local Handoff Export',
+        copyContent: 'Copy',
+        downloadFile: 'Download File',
+        staleApprovalBanner: 'Approval invalidated or stale because the package was edited. Re-submit and approve the current version.',
+        stalePreflightBanner: 'Previous preflight result is stale after edits. Re-run preflight checks for the current version.',
+        externalPublishingDisabledBtn: 'External Publishing Disabled (Phase 6)',
+        openApprovals: 'Open Approval Center',
+        openCalendar: 'Open Calendar',
+        noSelection: 'Select a publishing package or create a new one.',
+      },
+      approvals: {
+        heading: 'Approval Center',
+        subheading: 'Review pending publishing packages, verify version-bound validation checks, and record explicit immutable approval decisions.',
+        pendingTab: 'Pending Review Queue',
+        historyTab: 'Immutable Approval History',
+        noPendingTitle: 'No packages waiting for review',
+        noPendingBody: 'Submit a publishing package from the Publishing Workspace to review and approve it here.',
+        commentLabel: 'Reviewer Comment',
+        commentPlaceholder: 'Add approval notes or required change feedback (required when requesting changes)...',
+        approveBtn: 'Approve Current Version',
+        requestChangesBtn: 'Request Changes',
+        cancelApprovalBtn: 'Cancel Approval',
+        staleWarning: 'This package version changed after a prior approval. Review carefully before approving again.',
+        versionBoundNote: 'Approvals bind strictly to the package version and SHA-256 content digest. Any substantive edit invalidates them automatically.',
+        colActor: 'Reviewer',
+        colDecision: 'Decision',
+        colVersion: 'Version',
+        colComment: 'Comment',
+        colDate: 'Decided At',
+      },
+      calendar: {
+        heading: 'Internal Publishing Calendar',
+        subheading: 'Plan approved videos and Shorts internally across Month, Week, and Agenda views with full UTC and IANA timezone preservation.',
+        viewMonth: 'Month',
+        viewWeek: 'Week',
+        viewAgenda: 'Agenda',
+        timezoneLabel: 'Display Timezone',
+        unscheduledApprovedTitle: 'Approved — Ready to Schedule',
+        draftsTitle: 'In Progress & Drafts',
+        noSchedulesTitle: 'No internal schedules in this range',
+        noSchedulesBody: 'Schedule an approved publishing package to track your internal release plan here.',
+        scheduleBtn: 'Schedule Internally',
+        rescheduleBtn: 'Reschedule',
+        cancelScheduleBtn: 'Cancel Schedule',
+        conflictWarning: 'Schedule conflict detected for overlapping slots on the same channel.',
+        modalScheduleTitle: 'Schedule Package (Internal Only)',
+        dateTimeLabel: 'Local Date & Time',
+        durationLabel: 'Slot Duration (min)',
+        notesLabel: 'Notes (Optional)',
+        reasonLabel: 'Reason (Optional)',
+        confirmSchedule: 'Save Internal Schedule',
+        confirmReschedule: 'Save New Time',
+      },
+    },
   },
   ar: {
     brand: {
@@ -2518,6 +2781,138 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         noAutoPublishNote: 'تُحفظ مقاطع Shorts المُصدّرة داخل مكتبة الوسائط الخاصة بك ولا تُنشر على يوتيوب تلقائياً أبداً.',
         reasonsTitle: 'مبررات الاكتشاف المستندة للنص',
         excerptTitle: 'مقتطف التفريغ النصي',
+      },
+    },
+    phase6: {
+      disabledBannerTitle: 'النشر الخارجي على يوتيوب معطّل في هذه المرحلة.',
+      disabledBannerBody:
+        'تبقى جميع الحزم والموافقات وفحوصات الجاهزية والجداول الداخلية والتصديرات المحلية داخل NDS Creator Studio فقط. لا يتم تنفيذ أي رفع أو تعديل خارجي على يوتيوب.',
+      internalScheduleNotice: 'جدولة داخلية فقط — لن يحدث أي رفع خارجي إلى يوتيوب.',
+      statusLabels: {
+        DRAFT: 'مسودة',
+        IN_REVIEW: 'قيد المراجعة',
+        CHANGES_REQUESTED: 'مطلوب تعديلات',
+        APPROVED: 'معتمد',
+        SCHEDULED: 'مجدول (داخلياً)',
+        READY_TO_PUBLISH: 'جاهز للتسليم المحلي',
+        EXTERNAL_PUBLISHING_DISABLED: 'النشر الخارجي معطّل',
+        CANCELLED: 'ملغى',
+        ARCHIVED: 'مؤرشف',
+      },
+      readinessLabels: {
+        READY: 'جاهز',
+        BLOCKED: 'محظور بأخطاء',
+        NEEDS_REVIEW: 'يتطلب مراجعة وموافقة',
+        WARNING: 'جاهز مع تحذيرات',
+        UNAVAILABLE: 'غير متوفر',
+      },
+      checkStatusLabels: {
+        VALID: 'صالح',
+        INVALID: 'غير صالح',
+        WARNING: 'تحذير',
+        UNAVAILABLE: 'غير متوفر',
+        NOT_APPLICABLE: 'غير منطبق',
+      },
+      decisionLabels: {
+        SUBMITTED: 'أُرسل للمراجعة',
+        APPROVED: 'تم الاعتماد',
+        CHANGES_REQUESTED: 'طُلبت تعديلات',
+        WITHDRAWN: 'سُحبت المراجعة',
+        CANCELLED: 'أُلغي الاعتماد',
+        INVALIDATED: 'أُبطل بسبب تعديل',
+      },
+      workspace: {
+        heading: 'مساحة عمل النشر',
+        subheading: 'أنشئ حزم نشر بإصدارات للفيديوهات ومقاطع Shorts واربطها بمخرجات المراحل السابقة وشغّل فحص الجاهزية وصدّر ملفات التسليم المحلية بأمان.',
+        createPackageBtn: 'حزمة جديدة',
+        searchPlaceholder: 'ابحث في الحزم بالعنوان أو الوصف...',
+        allStatuses: 'جميع الحالات',
+        allTypes: 'جميع الأنواع',
+        noPackagesTitle: 'لا توجد حزم نشر بعد',
+        noPackagesBody: 'أنشئ حزمة نشر لربط النصوص المعتمدة والمسودات وملفات الوسائط والفصول ومقاطع Shorts.',
+        tabDetails: 'تفاصيل الحزمة',
+        tabPreflight: 'فحص الجاهزية',
+        tabHistory: 'سجل الإصدارات',
+        tabApprovals: 'سجل الموافقات',
+        fieldTitle: 'العنوان',
+        fieldDescription: 'الوصف',
+        fieldTags: 'الوسوم (مفصولة بفاصلة)',
+        fieldContentType: 'نوع المحتوى',
+        fieldVisibility: 'تفضيل الخصوصية',
+        fieldLanguage: 'اللغة',
+        fieldTimezone: 'المنطقة الزمنية (IANA)',
+        fieldChannel: 'القناة المستهدفة (اختياري)',
+        fieldVideoAsset: 'ملف الفيديو (اختياري)',
+        fieldThumbnailAsset: 'الصورة المصغرة (اختياري)',
+        fieldDraft: 'عنصر مكتبة المسودات (اختياري)',
+        fieldScriptDraft: 'السيناريو المعتمد (اختياري)',
+        fieldChapterDraft: 'مسودة الفصول (اختياري)',
+        fieldShortsCandidate: 'مرشّح Shorts (اختياري)',
+        fieldIncludeChapters: 'تضمين الفصول في الفحص والتصدير',
+        fieldNotes: 'ملاحظات داخلية',
+        saveBtn: 'حفظ إصدار جديد',
+        saving: 'جارٍ الحفظ...',
+        submitReviewBtn: 'إرسال للمراجعة',
+        withdrawReviewBtn: 'سحب المراجعة',
+        deleteBtn: 'حذف الحزمة',
+        deleteConfirm: 'هل تريد حذف حزمة النشر وسجل إصداراتها نهائياً؟',
+        runPreflightBtn: 'تشغيل فحص الجاهزية',
+        runningPreflight: 'جارٍ الفحص...',
+        exportJson: 'تصدير JSON',
+        exportMarkdown: 'تصدير Markdown',
+        exportText: 'تصدير نص عادي',
+        exportModalTitle: 'تصدير التسليم المحلي الآمن',
+        copyContent: 'نسخ',
+        downloadFile: 'تحميل الملف',
+        staleApprovalBanner: 'تم إبطال الموافقة أو أصبحت قديمة بسبب تعديل الحزمة. أعد الإرسال والاعتماد للإصدار الحالي.',
+        stalePreflightBanner: 'نتيجة فحص الجاهزية السابقة قديمة بعد التعديلات. أعد تشغيل الفحص للإصدار الحالي.',
+        externalPublishingDisabledBtn: 'النشر الخارجي معطّل (المرحلة 6)',
+        openApprovals: 'فتح مركز الموافقات',
+        openCalendar: 'فتح التقويم',
+        noSelection: 'اختر حزمة نشر أو أنشئ حزمة جديدة.',
+      },
+      approvals: {
+        heading: 'مركز الموافقات',
+        subheading: 'راجع حزم النشر المعلقة وتحقق من نتائج الفحص وسجّل قرارات اعتماد صريحة وغير قابلة للتعديل مرتبطة بالإصدار.',
+        pendingTab: 'قائمة انتظار المراجعة',
+        historyTab: 'سجل الموافقات غير القابل للتعديل',
+        noPendingTitle: 'لا توجد حزم بانتظار المراجعة',
+        noPendingBody: 'أرسل حزمة نشر من مساحة عمل النشر لمراجعتها واعتمادها هنا.',
+        commentLabel: 'تعليق المراجع',
+        commentPlaceholder: 'أضف ملاحظات الاعتماد أو التعديلات المطلوبة (مطلوب عند طلب تعديلات)...',
+        approveBtn: 'اعتماد الإصدار الحالي',
+        requestChangesBtn: 'طلب تعديلات',
+        cancelApprovalBtn: 'إلغاء الاعتماد',
+        staleWarning: 'تغيّر إصدار الحزمة بعد اعتماد سابق. يرجى المراجعة الدقيقة قبل إعادة الاعتماد.',
+        versionBoundNote: 'ترتبط الموافقات بصرامة بإصدار الحزمة وبصمة SHA-256 للمحتوى. أي تعديل جوهري يبطلها تلقائياً.',
+        colActor: 'المراجع',
+        colDecision: 'القرار',
+        colVersion: 'الإصدار',
+        colComment: 'التعليق',
+        colDate: 'تاريخ القرار',
+      },
+      calendar: {
+        heading: 'تقويم النشر الداخلي',
+        subheading: 'خطّط الفيديوهات ومقاطع Shorts المعتمدة داخلياً عبر عروض الشهر والأسبوع وقائمة المهام مع حفظ UTC والمناطق الزمنية IANA.',
+        viewMonth: 'شهري',
+        viewWeek: 'أسبوعي',
+        viewAgenda: 'قائمة المهام',
+        timezoneLabel: 'المنطقة الزمنية للعرض',
+        unscheduledApprovedTitle: 'معتمدة وجاهزة للجدولة',
+        draftsTitle: 'قيد العمل والمسودات',
+        noSchedulesTitle: 'لا توجد جداول داخلية في هذا النطاق',
+        noSchedulesBody: 'جدول حزمة نشر معتمدة لتتبع خطتك الداخلية هنا.',
+        scheduleBtn: 'جدولة داخلية',
+        rescheduleBtn: 'إعادة جدولة',
+        cancelScheduleBtn: 'إلغاء الجدولة',
+        conflictWarning: 'تم رصد تعارض في الأوقات لحزمتين على نفس القناة.',
+        modalScheduleTitle: 'جدولة حزمة (داخلياً فقط)',
+        dateTimeLabel: 'التاريخ والوقت المحلي',
+        durationLabel: 'مدة الفترة (دقيقة)',
+        notesLabel: 'ملاحظات (اختياري)',
+        reasonLabel: 'السبب (اختياري)',
+        confirmSchedule: 'حفظ الجدولة الداخلية',
+        confirmReschedule: 'حفظ الوقت الجديد',
       },
     },
   },

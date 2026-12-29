@@ -7,9 +7,9 @@ import {
 import { TRANSLATIONS } from '../src/i18n/translations.ts';
 
 describe('Phase 5 — Frontend Routes, Module Registry & Bilingual i18n', () => {
-  it('marks Phase 5 modules (13, 14, 15) as implemented with 17 total implemented modules', () => {
+  it('marks Phase 5 modules (13, 14, 15) as implemented with 20 total implemented modules through Phase 6', () => {
     const implemented = MODULE_REGISTRY.filter((m) => m.status === 'implemented');
-    expect(implemented).toHaveLength(17);
+    expect(implemented).toHaveLength(20);
 
     const p5Ids = ['video-processing', 'shorts-discovery', 'chapters-generator'];
     for (const id of p5Ids) {

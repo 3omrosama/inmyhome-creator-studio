@@ -272,6 +272,65 @@ enum ShortsCropMode {
   BLUR_BACKGROUND
 }
 
+// ==============================================================================
+// Phase 6 — Publishing Workflow & Approval Management Enums
+// ==============================================================================
+
+enum PublishingContentType {
+  VIDEO
+  SHORT
+}
+
+enum PublishingPackageStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+  READY_TO_PUBLISH
+  EXTERNAL_PUBLISHING_DISABLED
+  CANCELLED
+  ARCHIVED
+}
+
+enum PublishingVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+enum PublishingApprovalDecisionType {
+  SUBMITTED
+  APPROVED
+  CHANGES_REQUESTED
+  WITHDRAWN
+  CANCELLED
+  INVALIDATED
+}
+
+enum PublishingScheduleStatus {
+  SCHEDULED
+  CANCELLED
+  INVALIDATED
+  RESCHEDULED
+}
+
+enum PublishingReadinessStatus {
+  READY
+  BLOCKED
+  NEEDS_REVIEW
+  WARNING
+  UNAVAILABLE
+}
+
+enum PublishingCheckStatus {
+  VALID
+  INVALID
+  WARNING
+  UNAVAILABLE
+  NOT_APPLICABLE
+}
+
 model User {
   id              String            @id @default(uuid())
   email           String            @unique
@@ -286,9 +345,15 @@ model User {
   sessions             AuthSession[]
   approvals            ApprovalRecord[]
   auditLogs            AuditLog[]
-  contentDrafts        ContentDraft[]
-  contentDraftVersions ContentDraftVersion[]
-  aiGenerationRuns     AiGenerationRun[]
+  contentDrafts             ContentDraft[]
+  contentDraftVersions      ContentDraftVersion[]
+  aiGenerationRuns          AiGenerationRun[]
+  createdPublishingPackages PublishingPackage[]          @relation("PublishingPackageCreator")
+  publishingVersions        PublishingPackageVersion[]   @relation("PublishingVersionCreator")
+  publishingApprovals       PublishingApprovalDecision[] @relation("PublishingApprovalActor")
+  publishingSchedules       PublishingSchedule[]         @relation("PublishingScheduleCreator")
+  publishingScheduleEvents  PublishingScheduleHistory[]  @relation("PublishingScheduleActor")
+  publishingPreflightRuns   PublishingPreflightRun[]     @relation("PublishingPreflightActor")
 }
 
 model Workspace {
@@ -338,6 +403,12 @@ model Workspace {
   shortsDiscoveryJobs            ShortsDiscoveryJob[]
   shortsCandidates               ShortsCandidate[]
   shortsRenderJobs               ShortsRenderJob[]
+  publishingPackages             PublishingPackage[]
+  publishingVersions             PublishingPackageVersion[]
+  publishingApprovals            PublishingApprovalDecision[]
+  publishingSchedules            PublishingSchedule[]
+  publishingScheduleHistory      PublishingScheduleHistory[]
+  publishingPreflightRuns        PublishingPreflightRun[]
 }
 
 model WorkspaceMember {
@@ -536,6 +607,8 @@ model YouTubeChannel {
   commentAnalyses       YouTubeCommentAnalysis[]
   commentTopicClusters  CommentTopicCluster[]
   commentAnalysisJobs   CommentAnalysisJob[]
+  publishingPackages    PublishingPackage[]
+  publishingSchedules   PublishingSchedule[]
 
   @@unique([workspaceId, youtubeChannelId])
   @@index([workspaceId, connectionStatus])
@@ -576,6 +649,7 @@ model YouTubeVideo {
   chapterDrafts      VideoChapterDraft[]
   shortsDiscovery    ShortsDiscoveryJob[]
   shortsCandidates   ShortsCandidate[]
+  publishingPackages PublishingPackage[]
 
   @@unique([workspaceId, youtubeVideoId])
   @@index([workspaceId, channelId, publishedAt(sort: Desc)])
@@ -781,7 +855,9 @@ model MediaAsset {
   shortsDiscoveryJobs ShortsDiscoveryJob[]
   shortsSources       ShortsCandidate[]           @relation("ShortsSourceAsset")
   shortsOutputs       ShortsCandidate[]           @relation("ShortsOutputAsset")
-  shortsRenderOutputs ShortsRenderJob[]           @relation("ShortsRenderOutputAsset")
+  shortsRenderOutputs       ShortsRenderJob[]   @relation("ShortsRenderOutputAsset")
+  publishingVideoPackages   PublishingPackage[] @relation("PublishingVideoAsset")
+  publishingThumbPackages   PublishingPackage[] @relation("PublishingThumbnailAsset")
 
   @@index([workspaceId, createdAt(sort: Desc)])
   @@index([workspaceId, parentAssetId])
@@ -904,6 +980,8 @@ model ContentDraft {
   video                YouTubeVideo?         @relation(fields: [videoId], references: [id], onDelete: SetNull)
   versions             ContentDraftVersion[]
   generationRuns       AiGenerationRun[]
+  publishingPackages   PublishingPackage[]        @relation("PublishingDraftItem")
+  publishingScripts    PublishingPackage[]        @relation("PublishingApprovedScript")
 
   @@index([workspaceId, updatedAt(sort: Desc)])
   @@index([workspaceId, type, status])
@@ -1289,6 +1367,7 @@ model VideoChapterDraft {
   mediaAsset         MediaAsset?        @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
   transcript         VideoTranscript?   @relation(fields: [transcriptId], references: [id], onDelete: SetNull)
   items              VideoChapterItem[]
+  publishingPackages PublishingPackage[]
 
   @@index([workspaceId, youtubeVideoId, updatedAt(sort: Desc)])
   @@index([workspaceId, mediaAssetId, updatedAt(sort: Desc)])
@@ -1374,6 +1453,7 @@ model ShortsCandidate {
   sourceAsset          MediaAsset?           @relation("ShortsSourceAsset", fields: [sourceAssetId], references: [id], onDelete: SetNull)
   outputAsset          MediaAsset?           @relation("ShortsOutputAsset", fields: [outputAssetId], references: [id], onDelete: SetNull)
   renderJobs           ShortsRenderJob[]
+  publishingPackages   PublishingPackage[]
 
   @@index([workspaceId, youtubeVideoId, createdAt(sort: Desc)])
   @@index([workspaceId, sourceAssetId, createdAt(sort: Desc)])
@@ -1408,5 +1488,208 @@ model ShortsRenderJob {
   @@index([candidateId, status])
 }
 
+// ==============================================================================
+// Phase 6 — Publishing Workflow, Approval Management, Calendar & Preflight
+// ==============================================================================
 
+model PublishingPackage {
+  id                       String                       @id @default(uuid())
+  workspaceId              String
+  contentType              PublishingContentType        @default(VIDEO)
+  status                   PublishingPackageStatus      @default(DRAFT)
+  version                  Int                          @default(1)
+  title                    String
+  description              String                       @default("")
+  tags                     String[]
+  visibility               PublishingVisibility         @default(PRIVATE)
+  categoryId               String?
+  language                 String                       @default("en")
+  intendedPublishAt        DateTime?
+  timezone                 String                       @default("UTC")
+  targetChannelId          String?
+  sourceYouTubeVideoId     String?
+  draftId                  String?
+  draftVersionRef          Int?
+  scriptDraftId            String?
+  scriptDraftVersionRef    Int?
+  videoAssetId             String?
+  thumbnailAssetId         String?
+  chapterDraftId           String?
+  chapterDraftVersionRef   Int?
+  shortsCandidateId        String?
+  shortsCandidateVersion   Int?
+  includeChapters          Boolean                      @default(false)
+  contentDigest            String
+  approvedVersion          Int?
+  approvedDigest           String?
+  approvalInvalidatedAt    DateTime?
+  approvalInvalidationNote String?
+  latestReadinessStatus    PublishingReadinessStatus?
+  latestReadinessVersion   Int?
+  externalPublishingState  String                       @default("EXTERNAL_PUBLISHING_DISABLED")
+  internalNotes            String?
+  createdByUserId          String
+  archivedAt               DateTime?
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
 
+  workspace                Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy                User                         @relation("PublishingPackageCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  targetChannel            YouTubeChannel?              @relation(fields: [targetChannelId], references: [id], onDelete: SetNull)
+  sourceYouTubeVideo       YouTubeVideo?                @relation(fields: [sourceYouTubeVideoId], references: [id], onDelete: SetNull)
+  draft                    ContentDraft?                @relation("PublishingDraftItem", fields: [draftId], references: [id], onDelete: SetNull)
+  scriptDraft              ContentDraft?                @relation("PublishingApprovedScript", fields: [scriptDraftId], references: [id], onDelete: SetNull)
+  videoAsset               MediaAsset?                  @relation("PublishingVideoAsset", fields: [videoAssetId], references: [id], onDelete: SetNull)
+  thumbnailAsset           MediaAsset?                  @relation("PublishingThumbnailAsset", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
+  chapterDraft             VideoChapterDraft?           @relation(fields: [chapterDraftId], references: [id], onDelete: SetNull)
+  shortsCandidate          ShortsCandidate?             @relation(fields: [shortsCandidateId], references: [id], onDelete: SetNull)
+  versions                 PublishingPackageVersion[]
+  approvals                PublishingApprovalDecision[]
+  schedules                PublishingSchedule[]
+  preflightRuns            PublishingPreflightRun[]
+
+  @@index([workspaceId, status, updatedAt(sort: Desc)])
+  @@index([workspaceId, targetChannelId])
+  @@index([workspaceId, contentType])
+  @@index([workspaceId, intendedPublishAt])
+}
+
+model PublishingPackageVersion {
+  id                  String            @id @default(uuid())
+  workspaceId         String
+  packageId           String
+  version             Int
+  contentDigest       String
+  snapshotJson        Json
+  changedFields       String[]
+  isSubstantiveChange Boolean           @default(true)
+  changeSummary       String?
+  createdByUserId     String
+  createdAt           DateTime          @default(now())
+
+  workspace           Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  package             PublishingPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  createdBy           User              @relation("PublishingVersionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([packageId, version])
+  @@index([workspaceId, packageId, version(sort: Desc)])
+}
+
+model PublishingApprovalDecision {
+  id                 String                         @id @default(uuid())
+  workspaceId        String
+  packageId          String
+  packageVersion     Int
+  contentDigest      String
+  decision           PublishingApprovalDecisionType
+  actorUserId        String
+  actorEmail         String
+  actorRole          WorkspaceRole
+  comment            String?
+  isCurrent          Boolean                        @default(false)
+  invalidatedAt      DateTime?
+  invalidationReason String?
+  decidedAt          DateTime                       @default(now())
+
+  workspace          Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  package            PublishingPackage              @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  actor              User                           @relation("PublishingApprovalActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, packageId, decidedAt(sort: Desc)])
+  @@index([workspaceId, decision, isCurrent])
+}
+
+model PublishingSchedule {
+  id                 String                      @id @default(uuid())
+  workspaceId        String
+  packageId          String
+  packageVersion     Int
+  targetChannelId    String?
+  scheduledAtUtc     DateTime
+  timezone           String                      @default("UTC")
+  durationMinutes    Int                         @default(30)
+  status             PublishingScheduleStatus    @default(SCHEDULED)
+  notes              String?
+  invalidationReason String?
+  cancelledAt        DateTime?
+  createdByUserId    String
+  createdAt          DateTime                    @default(now())
+  updatedAt          DateTime                    @updatedAt
+
+  workspace          Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  package            PublishingPackage           @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  targetChannel      YouTubeChannel?             @relation(fields: [targetChannelId], references: [id], onDelete: SetNull)
+  createdBy          User                        @relation("PublishingScheduleCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  history            PublishingScheduleHistory[]
+
+  @@index([workspaceId, status, scheduledAtUtc])
+  @@index([workspaceId, packageId, createdAt(sort: Desc)])
+  @@index([workspaceId, targetChannelId, scheduledAtUtc])
+}
+
+model PublishingScheduleHistory {
+  id                     String                   @id @default(uuid())
+  workspaceId            String
+  scheduleId             String
+  packageId              String
+  eventType              String
+  previousScheduledAtUtc DateTime?
+  newScheduledAtUtc      DateTime?
+  previousTimezone       String?
+  newTimezone            String?
+  previousStatus         PublishingScheduleStatus?
+  newStatus              PublishingScheduleStatus
+  reason                 String?
+  actorUserId            String
+  createdAt              DateTime                 @default(now())
+
+  workspace              Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  schedule               PublishingSchedule       @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  actor                  User                     @relation("PublishingScheduleActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, scheduleId, createdAt(sort: Desc)])
+  @@index([workspaceId, packageId, createdAt(sort: Desc)])
+}
+
+model PublishingPreflightRun {
+  id              String                    @id @default(uuid())
+  workspaceId     String
+  packageId       String
+  packageVersion  Int
+  contentDigest   String
+  overallStatus   PublishingReadinessStatus
+  isStale         Boolean                   @default(false)
+  blockingCount   Int                       @default(0)
+  warningCount    Int                       @default(0)
+  unavailableCount Int                      @default(0)
+  validCount      Int                       @default(0)
+  summaryMessage  String
+  triggeredByUserId String
+  checkedAt       DateTime                  @default(now())
+
+  workspace       Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  package         PublishingPackage         @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  triggeredBy     User                      @relation("PublishingPreflightActor", fields: [triggeredByUserId], references: [id], onDelete: Restrict)
+  checks          PublishingPreflightCheck[]
+
+  @@index([workspaceId, packageId, checkedAt(sort: Desc)])
+  @@index([workspaceId, packageId, isStale])
+}
+
+model PublishingPreflightCheck {
+  id               String                 @id @default(uuid())
+  runId            String
+  checkId          String
+  category         String
+  status           PublishingCheckStatus
+  blocking         Boolean                @default(false)
+  label            String
+  explanation      String
+  sourceRef        String?
+  constraintSource String?
+  checkedAt        DateTime               @default(now())
+
+  run              PublishingPreflightRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, checkId])
+}

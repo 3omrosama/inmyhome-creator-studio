@@ -8,6 +8,7 @@ import {
   resolveAnalyticsSubViewFromPath,
   resolveModuleFromPath,
   resolvePhase5TargetFromPath,
+  resolvePhase6TargetFromPath,
   type AnalyticsSubView,
 } from './config/routes';
 import { TRANSLATIONS } from './i18n/translations';
@@ -38,6 +39,9 @@ import { ShortsDiscoveryView } from './views/ShortsDiscoveryView';
 import { TitleThumbnailLabView } from './views/TitleThumbnailLabView';
 import { VideoProcessingView } from './views/VideoProcessingView';
 import { YouTubeWorkspaceView } from './views/YouTubeWorkspaceView';
+import { PublishingWorkspaceView } from './views/PublishingWorkspaceView';
+import { ApprovalCenterView } from './views/ApprovalCenterView';
+import { PublishingCalendarView } from './views/PublishingCalendarView';
 
 const UI_THEME_PREF_KEY = 'nds_ui_theme';
 const UI_LOCALE_PREF_KEY = 'nds_ui_locale';
@@ -136,6 +140,15 @@ export default function App() {
   const [focusedCompetitorId, setFocusedCompetitorId] = useState<string | null>(
     readInitialCompetitorId,
   );
+  const initialPhase6 = resolvePhase6TargetFromPath(
+    typeof window !== 'undefined' ? window.location.pathname : '/',
+  );
+  const [focusedPackageId, setFocusedPackageId] = useState<string | null>(
+    initialPhase6.packageId,
+  );
+  const [focusedOpenPreflight, setFocusedOpenPreflight] = useState<boolean>(
+    initialPhase6.openPreflight,
+  );
   const [oauthFeedback, setOauthFeedback] = useState<{
     status: 'connected' | 'error';
     channels?: number;
@@ -190,6 +203,9 @@ export default function App() {
         setFocusedMediaAssetId(nextP5.mediaAssetId);
         setFocusedMediaTab(nextP5.mediaTab);
         setFocusedCompetitorId(readInitialCompetitorId());
+        const nextP6 = resolvePhase6TargetFromPath(window.location.pathname);
+        setFocusedPackageId(nextP6.packageId);
+        setFocusedOpenPreflight(nextP6.openPreflight);
       } catch {
         // Ignore history navigation errors
       }
@@ -320,6 +336,7 @@ export default function App() {
           videoId?: string;
           assetId?: string;
           competitorId?: string;
+          packageId?: string;
           analyticsSubView?: AnalyticsSubView;
         },
   ) => {
@@ -327,6 +344,7 @@ export default function App() {
     let nextVideoId: string | null = null;
     let nextAssetId: string | null = null;
     let nextCompetitorId: string | null = null;
+    let nextPackageId: string | null = null;
     let nextAnalyticsSubView: AnalyticsSubView = 'overview';
 
     if (typeof arg === 'string') {
@@ -337,6 +355,7 @@ export default function App() {
       if (arg.videoId) nextVideoId = arg.videoId;
       if (arg.assetId) nextAssetId = arg.assetId;
       if (arg.competitorId) nextCompetitorId = arg.competitorId;
+      if (arg.packageId) nextPackageId = arg.packageId;
       if (arg.analyticsSubView) nextAnalyticsSubView = arg.analyticsSubView;
     }
 
@@ -344,6 +363,8 @@ export default function App() {
     setFocusedVideoId(nextVideoId);
     setFocusedMediaAssetId(nextAssetId);
     setFocusedCompetitorId(nextCompetitorId);
+    setFocusedPackageId(nextPackageId);
+    setFocusedOpenPreflight(false);
     setAnalyticsSubView(nextAnalyticsSubView);
     setActiveModule(moduleId);
 
@@ -370,6 +391,10 @@ export default function App() {
         targetPath = `/studio/chapters/${encodeURIComponent(nextVideoId)}`;
       } else if (moduleId === 'shorts-discovery' && nextVideoId) {
         targetPath = `/studio/shorts/${encodeURIComponent(nextVideoId)}`;
+      } else if (moduleId === 'publishing-workflow' && nextPackageId) {
+        targetPath = `/publishing/packages/${encodeURIComponent(nextPackageId)}`;
+      } else if (moduleId === 'approval-management' && nextPackageId) {
+        targetPath = `/publishing/approvals/${encodeURIComponent(nextPackageId)}`;
       }
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
@@ -478,6 +503,24 @@ export default function App() {
             initialVideoId={focusedVideoId}
           />
         );
+      case 'publishing-workflow':
+        return (
+          <PublishingWorkspaceView
+            locale={locale}
+            initialPackageId={focusedPackageId}
+            initialOpenPreflight={focusedOpenPreflight}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'approval-management':
+        return (
+          <ApprovalCenterView
+            locale={locale}
+            initialPackageId={focusedPackageId}
+          />
+        );
+      case 'content-calendar':
+        return <PublishingCalendarView locale={locale} />;
       case 'ai-provider-settings':
         return <AiProviderSettingsView locale={locale} />;
       case 'application-settings':
