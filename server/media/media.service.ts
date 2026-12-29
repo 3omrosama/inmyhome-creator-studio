@@ -5,22 +5,27 @@ import type { Request } from 'express';
 import { getRuntimeConfig } from '../config/env.ts';
 import { QUEUE_NAMES } from '../redis/client.ts';
 import { auditRepository, type AuditRepository } from '../repositories/audit.repository.ts';
+import { chaptersRepository, type ChaptersRepository } from '../repositories/chapters.repository.ts';
 import {
   mediaRepository,
   type InternalMediaAssetRecord,
   type MediaRepository,
 } from '../repositories/media.repository.ts';
 import { youtubeRepository, type YouTubeRepository } from '../repositories/youtube.repository.ts';
+import { analyzeDeadAir } from '../toolkit/toolkit.deadair.ts';
+import { runToolkitTool } from '../toolkit/toolkit.runner.ts';
 import type {
   MediaAssetDto,
   MediaAssetKindDto,
   MediaAssetMetadataDto,
   MediaAssetStatusDto,
+  MediaDeadAirAnalysisDto,
   MediaProcessingJobDto,
   MediaProcessingProfileCodeDto,
   MediaProcessingProfileDto,
   ProcessingJobStatusDto,
   ShortsCropModeDto,
+  VideoTranscriptDto,
 } from '../types.ts';
 import {
   cancelActiveFfmpegProcess,
@@ -76,33 +81,48 @@ export interface MediaQueueDispatcher {
 export interface MediaServiceDeps {
   mediaRepo?: MediaRepository;
   youtubeRepo?: YouTubeRepository;
+  chaptersRepo?: ChaptersRepository;
   auditRepo?: AuditRepository;
   queueDispatcher?: MediaQueueDispatcher;
   storageRoot?: string;
   probeFile?: typeof probeMediaFile;
   runFfmpeg?: typeof runFfmpegProfile;
   checkFfmpeg?: typeof checkFfmpegRuntime;
+  deadAirAnalyzer?: typeof analyzeDeadAir;
+  toolkitRoot?: string;
+  isToolkitAvailable?: (root?: string) => boolean;
+  toolkitRunner?: typeof runToolkitTool;
 }
 
 export class MediaService {
   private readonly mediaRepo: MediaRepository;
   private readonly youtubeRepo: YouTubeRepository;
+  private readonly chaptersRepo: ChaptersRepository;
   private readonly auditRepo: AuditRepository;
   private readonly queueDispatcher?: MediaQueueDispatcher;
   private readonly storageRoot?: string;
   private readonly probeFile: typeof probeMediaFile;
   private readonly runFfmpeg: typeof runFfmpegProfile;
   private readonly checkFfmpeg: typeof checkFfmpegRuntime;
+  private readonly deadAirAnalyzer: typeof analyzeDeadAir;
+  private readonly toolkitRoot?: string;
+  private readonly isToolkitAvailable?: (root?: string) => boolean;
+  private readonly toolkitRunner?: typeof runToolkitTool;
 
   constructor(deps: MediaServiceDeps = {}) {
     this.mediaRepo = deps.mediaRepo ?? mediaRepository;
     this.youtubeRepo = deps.youtubeRepo ?? youtubeRepository;
+    this.chaptersRepo = deps.chaptersRepo ?? chaptersRepository;
     this.auditRepo = deps.auditRepo ?? auditRepository;
     this.queueDispatcher = deps.queueDispatcher;
     this.storageRoot = deps.storageRoot;
     this.probeFile = deps.probeFile ?? probeMediaFile;
     this.runFfmpeg = deps.runFfmpeg ?? runFfmpegProfile;
     this.checkFfmpeg = deps.checkFfmpeg ?? checkFfmpegRuntime;
+    this.deadAirAnalyzer = deps.deadAirAnalyzer ?? analyzeDeadAir;
+    this.toolkitRoot = deps.toolkitRoot;
+    this.isToolkitAvailable = deps.isToolkitAvailable;
+    this.toolkitRunner = deps.toolkitRunner;
   }
 
   async listProfiles(): Promise<{
@@ -894,6 +914,108 @@ export class MediaService {
 
     return updated ?? existing;
   }
+
+  /**
+   * Analyzes an asset's saved transcript for pauses / dead air by delegating to the
+   * vendored `yt-edit` script (`skills/yt-edit/deadair.py`). Pure analysis: never
+   * touches the media file and never logs transcript contents.
+   */
+  async analyzeAssetDeadAir(
+    actor: MediaActorContext,
+    assetId: string,
+    options: { floor?: number } = {},
+  ): Promise<MediaDeadAirAnalysisDto> {
+    const asset = await this.mediaRepo.getAssetById(actor.workspaceId, assetId);
+    if (!asset) {
+      throw new MediaServiceError('MEDIA_ASSET_NOT_FOUND', 'Media asset not found.', 404);
+    }
+
+    const transcript = await this.chaptersRepo.getLatestTranscriptForTarget(actor.workspaceId, {
+      mediaAssetId: asset.id,
+      youtubeVideoId: asset.youtubeVideoId,
+    });
+    if (!transcript || transcript.segments.length === 0) {
+      throw new MediaServiceError(
+        'TRANSCRIPT_REQUIRED',
+        'No saved transcript was found for this media asset. Save an SRT, WebVTT, or timestamped transcript in Chapters Generator first.',
+        400,
+      );
+    }
+
+    const srt = serializeSegmentsToSrt(transcript.segments);
+    const result = await this.deadAirAnalyzer(
+      { transcript: srt, format: 'srt', floor: options.floor },
+      {
+        root: this.toolkitRoot,
+        isAvailable: this.isToolkitAvailable,
+        runner: this.toolkitRunner,
+      },
+    );
+
+    const analyzedAt = new Date().toISOString();
+
+    // Metadata only — never log transcript text.
+    await this.auditRepo
+      .append({
+        workspaceId: actor.workspaceId,
+        actorUserId: actor.userId,
+        actorEmail: actor.userEmail,
+        action: 'media.asset_deadair_analyzed',
+        resourceType: 'media_asset',
+        resourceId: asset.id,
+        ipAddress: actor.ipAddress,
+        outcome: 'success',
+        details: {
+          toolId: 'yt-edit',
+          transcriptId: transcript.id,
+          floor: result.floor,
+          cutCount: result.cuts.length,
+          removedSeconds: result.removedSeconds,
+          percentShorter: result.percentShorter,
+          totalSeconds: result.totalSeconds,
+        },
+      })
+      .catch(() => {});
+
+    return {
+      assetId: asset.id,
+      transcriptId: transcript.id,
+      floor: result.floor,
+      cuts: result.cuts,
+      removedSeconds: result.removedSeconds,
+      percentShorter: result.percentShorter,
+      totalSeconds: result.totalSeconds,
+      analyzedAt,
+    };
+  }
+}
+
+function formatSrtTimestamp(totalSec: number): string {
+  const safe = Math.max(0, Number.isFinite(totalSec) ? totalSec : 0);
+  const wholeMs = Math.round(safe * 1000);
+  const h = Math.floor(wholeMs / 3_600_000);
+  const m = Math.floor((wholeMs % 3_600_000) / 60_000);
+  const s = Math.floor((wholeMs % 60_000) / 1000);
+  const ms = wholeMs % 1000;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
+function serializeSegmentsToSrt(segments: VideoTranscriptDto['segments']): string {
+  return segments
+    .map((seg, idx) => {
+      const start = Math.max(0, Number(seg.startSec) || 0);
+      const nextStart =
+        idx < segments.length - 1
+          ? Math.max(start + 1, Number(segments[idx + 1].startSec) || 0)
+          : start + 5;
+      const end =
+        typeof seg.endSec === 'number' && Number.isFinite(seg.endSec) && seg.endSec > start
+          ? seg.endSec
+          : nextStart;
+      const text = String(seg.text ?? '').trim() || '...';
+      return `${idx + 1}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(end)}\n${text}`;
+    })
+    .join('\n\n');
 }
 
 export const mediaService = new MediaService();

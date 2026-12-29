@@ -15,11 +15,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
-import { apiRequest, uploadFileWithProgress } from '../lib/api';
+import { apiRequest, ApiError, uploadFileWithProgress } from '../lib/api';
 import type {
   FfmpegRuntimeInfo,
   Locale,
   MediaAsset,
+  MediaDeadAirAnalysis,
   MediaProcessingJob,
   MediaProcessingProfile,
   MediaProcessingProfileCode,
@@ -63,6 +64,16 @@ function formatDuration(sec: number | null): string {
   return h > 0
     ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
     : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatCutTimestamp(sec: number): string {
+  if (!Number.isFinite(sec)) return '00:00.0';
+  const clamped = Math.max(0, sec);
+  const h = Math.floor(clamped / 3600);
+  const m = Math.floor((clamped % 3600) / 60);
+  const s = clamped % 60;
+  const sStr = s.toFixed(1).padStart(4, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sStr}` : `${String(m).padStart(2, '0')}:${sStr}`;
 }
 
 function statusBadgeClass(status: string): string {
@@ -120,6 +131,13 @@ export function VideoProcessingView({
 
   // Profile run state
   const [runningProfile, setRunningProfile] = useState<MediaProcessingProfileCode | null>(null);
+
+  // Dead air / cut list (yt-edit) state
+  const [deadAirFloor, setDeadAirFloor] = useState('0.6');
+  const [deadAirRunning, setDeadAirRunning] = useState(false);
+  const [deadAirResult, setDeadAirResult] = useState<MediaDeadAirAnalysis | null>(null);
+  const [deadAirError, setDeadAirError] = useState<string | null>(null);
+  const [deadAirUnavailable, setDeadAirUnavailable] = useState(false);
 
   const loadWorkspaceData = useCallback(async () => {
     setError(null);
@@ -179,6 +197,9 @@ export function VideoProcessingView({
   }, []);
 
   useEffect(() => {
+    setDeadAirResult(null);
+    setDeadAirError(null);
+    setDeadAirUnavailable(false);
     if (selectedAssetId) {
       void loadAssetDetail(selectedAssetId);
     } else {
@@ -249,6 +270,37 @@ export function VideoProcessingView({
       setError(err instanceof Error ? err.message : 'Failed to enqueue processing job.');
     } finally {
       setRunningProfile(null);
+    }
+  };
+
+  const handleRunDeadAir = async (assetId: string) => {
+    setDeadAirRunning(true);
+    setDeadAirError(null);
+    setDeadAirUnavailable(false);
+    const parsedFloor = deadAirFloor.trim() === '' ? undefined : Number(deadAirFloor);
+    try {
+      const res = await apiRequest<MediaDeadAirAnalysis>(
+        `/api/v1/media/assets/${encodeURIComponent(assetId)}/deadair`,
+        {
+          method: 'POST',
+          body: {
+            ...(parsedFloor !== undefined && Number.isFinite(parsedFloor)
+              ? { floor: parsedFloor }
+              : {}),
+          },
+        },
+      );
+      setDeadAirResult(res);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503 && err.code === 'TOOLKIT_NOT_INSTALLED') {
+        setDeadAirUnavailable(true);
+      } else if (err instanceof ApiError && err.status === 400 && err.code === 'TRANSCRIPT_REQUIRED') {
+        setDeadAirError(m.deadAirNoTranscript);
+      } else {
+        setDeadAirError(err instanceof ApiError ? err.message : 'Failed to analyze dead air.');
+      }
+    } finally {
+      setDeadAirRunning(false);
     }
   };
 
@@ -677,6 +729,126 @@ export function VideoProcessingView({
                           );
                         })}
                     </div>
+                  </div>
+
+                  {/* Dead Air / Cut List (yt-edit / deadair.py) */}
+                  <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold flex items-center gap-2">
+                          <Scissors className="w-4 h-4 text-[#2563EB]" />
+                          <span>{m.deadAirTitle}</span>
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">{m.deadAirHint}</p>
+                      </div>
+
+                      <div className="flex items-end gap-2 shrink-0">
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            {m.deadAirFloorLabel}
+                          </label>
+                          <input
+                            type="number"
+                            step="0.05"
+                            min="0.05"
+                            max="30"
+                            dir="ltr"
+                            value={deadAirFloor}
+                            onChange={(e) => setDeadAirFloor(e.target.value)}
+                            className="w-24 px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] font-mono tabular-nums"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={deadAirRunning}
+                          onClick={() => void handleRunDeadAir(selectedDetail.asset.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 rounded-md cursor-pointer"
+                        >
+                          <Scissors className={`w-3.5 h-3.5 ${deadAirRunning ? 'animate-pulse' : ''}`} />
+                          <span>{deadAirRunning ? m.deadAirRunning : m.deadAirRunBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {deadAirUnavailable && (
+                      <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <div className="font-semibold">{m.deadAirUnavailableTitle}</div>
+                          <p className="mt-0.5">{m.deadAirUnavailableHint}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {deadAirError && (
+                      <div className="px-3.5 py-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
+                        {deadAirError}
+                      </div>
+                    )}
+
+                    {deadAirResult && (
+                      <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+                          <span>
+                            {m.deadAirSummaryCuts}:{' '}
+                            <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                              <bdi dir="ltr">{deadAirResult.cuts.length}</bdi>
+                            </strong>
+                          </span>
+                          <span>
+                            {m.deadAirSummaryRemoved}:{' '}
+                            <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                              <bdi dir="ltr">
+                                {deadAirResult.removedSeconds.toFixed(2)}{m.deadAirSecondsUnit}
+                              </bdi>
+                            </strong>
+                          </span>
+                          <span>
+                            {m.deadAirSummaryShorter}:{' '}
+                            <strong className="font-mono tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                              <bdi dir="ltr">{deadAirResult.percentShorter.toFixed(1)}%</bdi>
+                            </strong>
+                          </span>
+                        </div>
+
+                        {deadAirResult.cuts.length === 0 ? (
+                          <p className="text-xs text-slate-500">{m.deadAirNoCuts}</p>
+                        ) : (
+                          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                            <table className="w-full text-start text-xs">
+                              <thead className="bg-slate-50 dark:bg-slate-900/70 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                <tr>
+                                  <th className="py-2 px-3 text-start font-medium">#</th>
+                                  <th className="py-2 px-3 text-start font-medium">{m.deadAirColStart}</th>
+                                  <th className="py-2 px-3 text-start font-medium">{m.deadAirColEnd}</th>
+                                  <th className="py-2 px-3 text-end font-medium">{m.deadAirColDuration}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                                {deadAirResult.cuts.map((cut, idx) => (
+                                  <tr key={`${cut.start}-${cut.end}-${idx}`}>
+                                    <td className="py-2 px-3 font-mono text-slate-400 tabular-nums">
+                                      <bdi dir="ltr">{idx + 1}</bdi>
+                                    </td>
+                                    <td className="py-2 px-3 font-mono tabular-nums">
+                                      <bdi dir="ltr">{formatCutTimestamp(cut.start)}</bdi>
+                                    </td>
+                                    <td className="py-2 px-3 font-mono tabular-nums">
+                                      <bdi dir="ltr">{formatCutTimestamp(cut.end)}</bdi>
+                                    </td>
+                                    <td className="py-2 px-3 font-mono tabular-nums text-end font-medium text-amber-700 dark:text-amber-300">
+                                      <bdi dir="ltr">
+                                        {cut.seconds.toFixed(2)}{m.deadAirSecondsUnit}
+                                      </bdi>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Generated Derivatives */}

@@ -1283,6 +1283,23 @@ export interface MediaAsset {
   updatedAt: string;
 }
 
+export interface DeadAirCut {
+  start: number;
+  end: number;
+  seconds: number;
+}
+
+export interface MediaDeadAirAnalysis {
+  assetId: string;
+  transcriptId: string;
+  floor: number;
+  cuts: DeadAirCut[];
+  removedSeconds: number;
+  percentShorter: number;
+  totalSeconds: number;
+  analyzedAt: string;
+}
+
 export interface MediaProcessingProfile {
   code: MediaProcessingProfileCode;
   label: string;

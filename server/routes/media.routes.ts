@@ -13,6 +13,11 @@ import type {
 import { FfmpegExecutionError } from '../media/ffmpeg.ts';
 import { mediaService, MediaServiceError, type MediaService } from '../media/media.service.ts';
 import { MediaStorageError } from '../media/storage.ts';
+import {
+  MAX_DEADAIR_FLOOR,
+  MIN_DEADAIR_FLOOR,
+  ToolkitDeadAirError,
+} from '../toolkit/toolkit.deadair.ts';
 
 export interface MediaRouterDeps {
   requireAuth: RequestHandler;
@@ -83,7 +88,12 @@ function sendError(res: Response, status: number, code: string, message: string)
 }
 
 function handleMediaError(res: Response, error: unknown, fallbackMessage: string) {
-  if (error instanceof MediaStorageError || error instanceof MediaServiceError || error instanceof FfmpegExecutionError) {
+  if (
+    error instanceof MediaStorageError ||
+    error instanceof MediaServiceError ||
+    error instanceof FfmpegExecutionError ||
+    error instanceof ToolkitDeadAirError
+  ) {
     sendError(res, error.httpStatus, error.code, error.message);
     return;
   }
@@ -206,6 +216,48 @@ export function createMediaRouter(deps: MediaRouterDeps): Router {
       sendOk(res, { items: derivatives });
     } catch (error) {
       handleMediaError(res, error, 'Failed to list asset derivatives.');
+    }
+  });
+
+  // Phase 8 Part 9: Analyze saved transcript for dead air / cut list via vendored yt-edit/deadair.py
+  router.post('/assets/:id/deadair', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {}) as Record<string, unknown>;
+
+      let floor: number | undefined;
+      if (body.floor !== undefined && body.floor !== null && body.floor !== '') {
+        const parsedFloor = typeof body.floor === 'number' ? body.floor : Number(body.floor);
+        if (
+          !Number.isFinite(parsedFloor) ||
+          parsedFloor < MIN_DEADAIR_FLOOR ||
+          parsedFloor > MAX_DEADAIR_FLOOR
+        ) {
+          sendError(
+            res,
+            400,
+            'INVALID_DEADAIR_INPUT',
+            `floor threshold must be a finite number between ${MIN_DEADAIR_FLOOR} and ${MAX_DEADAIR_FLOOR} seconds.`,
+          );
+          return;
+        }
+        floor = parsedFloor;
+      }
+
+      const result = await service.analyzeAssetDeadAir(
+        {
+          workspaceId: req.session!.workspaceId,
+          userId: req.session!.sub,
+          userEmail: req.session!.email,
+          ipAddress: getClientIp(req),
+        },
+        req.params.id,
+        { floor },
+      );
+      sendOk(res, result);
+    } catch (error) {
+      handleMediaError(res, error, 'Failed to analyze dead air with toolkit.');
     }
   });
 

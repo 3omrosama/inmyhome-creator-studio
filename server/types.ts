@@ -926,6 +926,23 @@ export interface MediaAssetDto {
   updatedAt: string;
 }
 
+export interface DeadAirCutDto {
+  start: number;
+  end: number;
+  seconds: number;
+}
+
+export interface MediaDeadAirAnalysisDto {
+  assetId: string;
+  transcriptId: string;
+  floor: number;
+  cuts: DeadAirCutDto[];
+  removedSeconds: number;
+  percentShorter: number;
+  totalSeconds: number;
+  analyzedAt: string;
+}
+
 export interface MediaProcessingProfileDto {
   code: MediaProcessingProfileCodeDto;
   label: string;

@@ -708,6 +708,22 @@ export interface TranslationDictionary {
       compatibility: string;
       openChapters: string;
       openShorts: string;
+      deadAirTitle: string;
+      deadAirHint: string;
+      deadAirFloorLabel: string;
+      deadAirRunBtn: string;
+      deadAirRunning: string;
+      deadAirSummaryRemoved: string;
+      deadAirSummaryShorter: string;
+      deadAirSummaryCuts: string;
+      deadAirColStart: string;
+      deadAirColEnd: string;
+      deadAirColDuration: string;
+      deadAirNoCuts: string;
+      deadAirNoTranscript: string;
+      deadAirUnavailableTitle: string;
+      deadAirUnavailableHint: string;
+      deadAirSecondsUnit: string;
     };
     chapters: {
       heading: string;
@@ -1973,6 +1989,25 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         compatibility: 'Compatibility',
         openChapters: 'Chapters',
         openShorts: 'Shorts',
+        deadAirTitle: 'Dead Air / Cut List (yt-edit)',
+        deadAirHint:
+          'Pure transcript analysis via deadair.py: detects pauses above the floor threshold without touching your media file.',
+        deadAirFloorLabel: 'Floor (sec)',
+        deadAirRunBtn: 'Analyze Cut List',
+        deadAirRunning: 'Analyzing...',
+        deadAirSummaryRemoved: 'Total removed',
+        deadAirSummaryShorter: 'Shorter',
+        deadAirSummaryCuts: 'Cuts',
+        deadAirColStart: 'Start',
+        deadAirColEnd: 'End',
+        deadAirColDuration: 'Duration',
+        deadAirNoCuts: 'No dead-air pauses exceeded the selected floor threshold.',
+        deadAirNoTranscript:
+          'No transcript is saved for this asset yet. Add one in Chapters Generator to run dead-air analysis.',
+        deadAirUnavailableTitle: 'Toolkit unavailable on this server',
+        deadAirUnavailableHint:
+          'The vendored yt-edit script (deadair.py) is not installed on this server. Media upload, preview, and FFmpeg transcoding remain fully available.',
+        deadAirSecondsUnit: 's',
       },
       chapters: {
         heading: 'Chapters Generator',
@@ -3298,6 +3333,25 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         compatibility: 'التوافق',
         openChapters: 'الفصول',
         openShorts: 'Shorts',
+        deadAirTitle: 'الصمت الميت / قائمة القص (yt-edit)',
+        deadAirHint:
+          'تحليل نصّي خالص عبر deadair.py: يرصد وقفات الصمت التي تتجاوز الحد الأدنى دون المساس بملف الوسائط.',
+        deadAirFloorLabel: 'الحد الأدنى (ثانية)',
+        deadAirRunBtn: 'تحليل قائمة القص',
+        deadAirRunning: 'جارٍ التحليل...',
+        deadAirSummaryRemoved: 'إجمالي المحذوف',
+        deadAirSummaryShorter: 'أقصر بنسبة',
+        deadAirSummaryCuts: 'عدد القصّات',
+        deadAirColStart: 'البداية',
+        deadAirColEnd: 'النهاية',
+        deadAirColDuration: 'المدة',
+        deadAirNoCuts: 'لا توجد فترات صمت تتجاوز الحد الأدنى المحدد.',
+        deadAirNoTranscript:
+          'لا يوجد تفريغ نصي محفوظ لهذا الملف بعد. أضفه من مولّد الفصول لتشغيل تحليل الصمت.',
+        deadAirUnavailableTitle: 'الأداة غير متوفرة على هذا الخادم',
+        deadAirUnavailableHint:
+          'سكربت yt-edit (deadair.py) غير مثبّت حالياً على هذا الخادم. تظل عمليات الرفع والمعاينة والتحويل عبر FFmpeg متاحة بالكامل.',
+        deadAirSecondsUnit: 'ث',
       },
       chapters: {
         heading: 'مولّد الفصول الزمنية',
