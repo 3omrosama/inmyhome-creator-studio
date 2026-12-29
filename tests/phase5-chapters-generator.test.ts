@@ -1,9 +1,9 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
-import { AiOrchestrator } from '../server/ai/orchestrator.ts';
+import { describe, expect, it, vi } from 'vitest';
 import { createApiApp } from '../server/app.ts';
 import {
   ChaptersService,
+  mapToolkitChaptersJson,
   validateYouTubeChapters,
 } from '../server/chapters/chapters.service.ts';
 import {
@@ -12,10 +12,10 @@ import {
   sanitizeTranscriptForAiPrompt,
 } from '../server/media/transcript.ts';
 import type { YouTubeRepository, YouTubeVideoDto } from '../server/repositories/youtube.repository.ts';
+import type { ValidatedToolkitRunRequest } from '../server/toolkit/toolkit.registry.ts';
 import {
   createInMemoryAiRepository,
   createInMemoryCoreAuthHarness,
-  createMockAiAdapter,
 } from './helpers/in-memory-phase3-repo.ts';
 import {
   createInMemoryChaptersRepository,
@@ -202,36 +202,36 @@ describe('Phase 5 — Chapters Generator, Transcript Parsing & Approval Governan
       },
     } as unknown as YouTubeRepository;
 
-    const mockAdapter = createMockAiAdapter({
-      providerId: 'gemini',
-      onGenerate: async () => ({
-        providerId: 'gemini',
-        model: 'gemini-2.5-flash',
-        text: JSON.stringify({
-          chapters: [
-            { startSec: 0, title: 'Introduction & Overview', description: 'Welcome', confidence: 0.96 },
-            { startSec: 25, title: 'PostgreSQL & Redis Setup', description: 'Docker config', confidence: 0.94 },
-            { startSec: 70, title: 'FFmpeg Media Workers', description: 'Safe processing', confidence: 0.92 },
-            { startSec: 125, title: 'Deployment Checklist', description: 'Summary', confidence: 0.91 },
-          ],
-        }),
-        usage: { inputTokens: 320, outputTokens: 140, totalTokens: 460 },
-        latencyMs: 120,
-        finishReason: 'stop',
+    const toolkitRunner = vi.fn(async (_req: ValidatedToolkitRunRequest) => ({
+      exitCode: 0,
+      stdout: JSON.stringify({
+        chapters: [
+          { timestamp: '00:00', title: 'Introduction & Overview', description: 'Welcome', confidence: 0.96 },
+          { start_sec: 25, title: 'PostgreSQL & Redis Setup', description: 'Docker config', confidence: 0.94 },
+          { startSec: 70, title: 'FFmpeg Media Workers', description: 'Safe processing', confidence: 0.92 },
+          { start: 125, title: 'Deployment Checklist', description: 'Summary', confidence: 0.91 },
+        ],
       }),
-    });
-
-    const orchestrator = new AiOrchestrator({
-      aiRepo,
-      adapters: [mockAdapter],
-    });
+      stderr: '',
+      timedOut: false,
+      json: {
+        chapters: [
+          { timestamp: '00:00', title: 'Introduction & Overview', description: 'Welcome', confidence: 0.96 },
+          { start_sec: 25, title: 'PostgreSQL & Redis Setup', description: 'Docker config', confidence: 0.94 },
+          { startSec: 70, title: 'FFmpeg Media Workers', description: 'Safe processing', confidence: 0.92 },
+          { start: 125, title: 'Deployment Checklist', description: 'Summary', confidence: 0.91 },
+        ],
+      },
+    }));
 
     const chaptersService = new ChaptersService({
       chaptersRepo,
       mediaRepo,
       youtubeRepo,
-      orchestrator,
       auditRepo: authHarness.auditRepo,
+      toolkitRunner,
+      toolkitRoot: '/opt/yt-skill',
+      isToolkitAvailable: () => true,
     });
 
     const app = createApiApp({
@@ -239,7 +239,6 @@ describe('Phase 5 — Chapters Generator, Transcript Parsing & Approval Governan
       workspaceRepo: authHarness.workspaceRepo,
       auditRepo: authHarness.auditRepo,
       aiRepo,
-      orchestrator,
       youtubeRepo,
       chaptersService,
       rateLimiter: async () => ({ allowed: true, remaining: 50, retryAfterSeconds: 0, backend: 'memory_fallback' }),
@@ -270,17 +269,26 @@ describe('Phase 5 — Chapters Generator, Transcript Parsing & Approval Governan
     expect(saveTrRes.status).toBe(201);
     expect(saveTrRes.body.data.transcript.segmentCount).toBe(4);
 
-    // 3. Generate chapters -> 202 with valid YouTube chapters
+    // 3. Generate chapters -> 202 delegating to yt-chapters toolkit runner
     const genRes = await request(app)
       .post('/api/v1/videos/yt_vid_1/chapters/generate')
       .set('Authorization', `Bearer ${token}`)
       .send({ locale: 'en', maxChapters: 8 });
     expect(genRes.status).toBe(202);
+    expect(toolkitRunner).toHaveBeenCalledTimes(1);
+    const runnerReq = toolkitRunner.mock.calls[0][0];
+    expect(runnerReq.tool.id).toBe('yt-chapters');
+    expect(runnerReq.extension).toBe('.srt');
+    expect(runnerReq.cliArgs).toEqual(['--target', '8', '--json']);
+    expect(runnerReq.usedJsonFlag).toBe(true);
+    expect(runnerReq.text).toContain('00:00:00,000 --> 00:00:25,000');
+
     const draft = genRes.body.data.draft;
     expect(draft.status).toBe('DRAFT');
     expect(draft.validation.valid).toBe(true);
     expect(draft.items).toHaveLength(4);
     expect(draft.items[0].timestampFormatted).toBe('00:00');
+    expect(draft.items[0].sourceRef).toBe('yt_chapters_toolkit');
 
     // 4. Approve valid draft -> 200 APPROVED
     const approveRes = await request(app)
@@ -345,5 +353,107 @@ describe('Phase 5 — Chapters Generator, Transcript Parsing & Approval Governan
       .set('Authorization', `Bearer ${token}`);
     expect(exportRes.status).toBe(200);
     expect(exportRes.body.data.plainText).toContain('00:00 Only One');
+  });
+
+  it('maps yt-chapters JSON variants accurately and rejects empty output', () => {
+    const mapped = mapToolkitChaptersJson(
+      {
+        chapters: [
+          { timestamp: '01:10', label: 'Middle', summary: 'Core section', score: 0.8 },
+          { timestamp: '00:00', keywords: ['intro', 'setup'] },
+          { start: 125, title: 'Wrap-up' },
+          { start: 200, title: 'Beyond duration' },
+          { start: 125, title: 'Duplicate timestamp' },
+        ],
+      },
+      180,
+    );
+    expect(mapped).toEqual([
+      {
+        startSec: 0,
+        title: 'intro / setup',
+        description: null,
+        confidence: null,
+        sourceRef: 'yt_chapters_toolkit',
+      },
+      {
+        startSec: 70,
+        title: 'Middle',
+        description: 'Core section',
+        confidence: 0.8,
+        sourceRef: 'yt_chapters_toolkit',
+      },
+      {
+        startSec: 125,
+        title: 'Wrap-up',
+        description: null,
+        confidence: null,
+        sourceRef: 'yt_chapters_toolkit',
+      },
+    ]);
+
+    expect(() => mapToolkitChaptersJson({ chapters: [] }, 180)).toThrowError(/valid chapter markers/i);
+  });
+
+  it('fails with 503 TOOLKIT_NOT_INSTALLED instead of falling back when toolkit is unavailable', async () => {
+    const authHarness = createInMemoryCoreAuthHarness();
+    const { repo: aiRepo } = createInMemoryAiRepository();
+    const chaptersRepo = createInMemoryChaptersRepository();
+    const mediaRepo = createInMemoryMediaRepository();
+
+    let workspaceId = '';
+    const youtubeRepo = {
+      async getVideoById(wsId: string, videoId: string) {
+        if (videoId === 'yt_vid_1' && wsId === workspaceId) {
+          return makeYouTubeVideo(wsId);
+        }
+        return null;
+      },
+      async countConnectedSummary() {
+        return { connectedAccounts: 0, connectedChannels: 0 };
+      },
+    } as unknown as YouTubeRepository;
+
+    const toolkitRunner = vi.fn();
+    const chaptersService = new ChaptersService({
+      chaptersRepo,
+      mediaRepo,
+      youtubeRepo,
+      auditRepo: authHarness.auditRepo,
+      toolkitRunner,
+      toolkitRoot: '/opt/missing-toolkit',
+      isToolkitAvailable: () => false,
+    });
+
+    const app = createApiApp({
+      authRepo: authHarness.authRepo,
+      workspaceRepo: authHarness.workspaceRepo,
+      auditRepo: authHarness.auditRepo,
+      aiRepo,
+      youtubeRepo,
+      chaptersService,
+      rateLimiter: async () => ({ allowed: true, remaining: 50, retryAfterSeconds: 0, backend: 'memory_fallback' }),
+    });
+
+    const boot = await request(app).post('/api/v1/auth/bootstrap').send({
+      email: 'admin@nds.local',
+      displayName: 'Admin',
+      password: 'StrongPassword#2026!',
+    });
+    const token = boot.body.data.token as string;
+    workspaceId = boot.body.data.user.workspaceId as string;
+
+    await request(app)
+      .post('/api/v1/videos/yt_vid_1/transcript')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ rawText: SAMPLE_SRT, format: 'auto', language: 'en' });
+
+    const res = await request(app)
+      .post('/api/v1/videos/yt_vid_1/chapters/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ locale: 'en', maxChapters: 6 });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('TOOLKIT_NOT_INSTALLED');
+    expect(toolkitRunner).not.toHaveBeenCalled();
   });
 });

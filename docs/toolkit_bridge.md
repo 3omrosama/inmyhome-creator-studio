@@ -76,8 +76,21 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 2. Update `ARG TOOLKIT_COMMIT=<new-sha>` in `Dockerfile` (or override at build time with `docker build --build-arg TOOLKIT_COMMIT=<new-sha> .`).
 3. Verify script paths, CLI flags, and `SKILL.md` frontmatter match `server/toolkit/toolkit.registry.ts`, then rebuild the image and run `tests/phase8-toolkit.test.ts`.
 
-## 7. Deliberately Not Done Yet
+## 7. Delegated Modules
 
-- **Existing modules unchanged:** Core modules (`chapters-generator`, `script-writer`, `title-thumbnail`, `audience-retention`, etc.) continue to use their existing services rather than routing through `/api/v1/toolkit/run` or `/api/v1/toolkit/skills/:id/run`.
+| App Module | Service / Entry Point | Delegated Toolkit Tool | Failure Behavior When Toolkit Missing |
+| --- | --- | --- | --- |
+| Chapters Generator | `server/chapters/chapters.service.ts` (`generateChapters`) | `yt-chapters` (`skills/yt-chapters/chapters.py --target N --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED` via the existing Chapters error envelope (no fallback to legacy AI/TypeScript selection) |
+
+**Removed legacy helper:** `parseAiChaptersJson` in `server/chapters/chapters.service.ts` has been removed, and chapter generation no longer calls the AI orchestrator.
+
+**What still runs in TypeScript:**
+- `validateYouTubeChapters` in `server/chapters/chapters.service.ts` — retained because it is imported by `server/publishing/validation.ts` and used by `updateDraft`, `validateDraft`, `approveDraft`, and `exportDraft`.
+- `computeChapterContentDigest` and `ChaptersServiceError` (imported by `server/routes/shorts.routes.ts` and `server/shorts/shorts.service.ts`).
+- Transcript parsing/persistence (`server/media/transcript.ts` and `chaptersRepository`), SRT serialization (`segmentsToSrt`), toolkit JSON mapping (`mapToolkitChaptersJson`), draft versioning/approval invalidation, and audit logging.
+- All other core modules (`script-writer`, `title-thumbnail`, `audience-retention`, `shorts-discovery`, etc.) still run their existing TypeScript/service implementations.
+
+## 8. Deliberately Not Done Yet
+
 - **No `--transcript` flag on `yt-retention`:** Excluded so the API never accepts caller-controlled filesystem paths.
 - **No YouTube API calls or external publishing:** Everything executes locally on user-supplied inputs (or through the workspace's configured AI provider for prompt-only skills).
