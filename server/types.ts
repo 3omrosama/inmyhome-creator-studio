@@ -135,6 +135,23 @@ export interface HookCriterionScoreDto {
   note: string;
 }
 
+export interface HookToolkitScoreDto {
+  hook: string;
+  score: number;
+  rank: number;
+  formula: string | null;
+  isTopPick: boolean;
+}
+
+export interface HookToolkitScoringDto {
+  scored: boolean;
+  reason?: string;
+  scores: HookToolkitScoreDto[];
+  ranking: number[];
+  topPickHook: string | null;
+  exitCode: number | null;
+}
+
 export interface HookEvaluationDto {
   hookText: string;
   overallScore: number;
@@ -145,6 +162,7 @@ export interface HookEvaluationDto {
   improvementSuggestions: string[];
   alternativeHooks: string[];
   disclaimer: string;
+  toolkitScoring?: HookToolkitScoringDto;
 }
 
 export interface HookImprovementDto {
@@ -153,6 +171,7 @@ export interface HookImprovementDto {
   rationale: string;
   alternativeHooks: string[];
   disclaimer: string;
+  toolkitScoring?: HookToolkitScoringDto;
 }
 
 export interface TitleCriterionScoreDto {

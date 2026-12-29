@@ -6,8 +6,11 @@ import type { ChildProcess, spawn } from 'node:child_process';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiApp } from '../server/app.ts';
+import { AiContentEngineService } from '../server/ai/content-engine.service.ts';
 import { AiConfigurationError } from '../server/ai/errors.ts';
+import { AiOrchestrator } from '../server/ai/orchestrator.ts';
 import { resetLocalRateLimitBuckets } from '../server/redis/client.ts';
+import { parseHookScoreOutput } from '../server/toolkit/toolkit.hookscore.ts';
 import {
   EXPECTED_TOOLKIT_SCRIPTS,
   resolveToolkitScript,
@@ -36,7 +39,15 @@ import {
 import { MODULE_REGISTRY } from '../src/config/modules.ts';
 import { getPathForModule, resolveModuleFromPath } from '../src/config/routes.ts';
 import { TRANSLATIONS } from '../src/i18n/translations.ts';
-import { createInMemoryCoreAuthHarness } from './helpers/in-memory-phase3-repo.ts';
+import {
+  createInMemoryAiRepository,
+  createInMemoryContentDraftRepository,
+  createInMemoryCoreAuthHarness,
+  createMockAiAdapter,
+  SAMPLE_HOOK_EVAL_JSON,
+  SAMPLE_HOOK_IMPROVE_JSON,
+} from './helpers/in-memory-phase3-repo.ts';
+import { createInMemoryYouTubeHarness } from './helpers/in-memory-youtube-repo.ts';
 
 interface FakeSpawnCall {
   cmd: string;
@@ -807,6 +818,261 @@ describe('Phase 8 — Toolkit Bridge', () => {
     });
   });
 
+  describe('Hook Scoring Integration (Part 5 — yt-script)', () => {
+    it('parses JSON and plain-text ranked stdout from hookscore.py into scores, ranking, and top pick', () => {
+      const hooks = [
+        'Stop buying microphones until you test this.',
+        'I spent 30 days rebuilding my studio audio.',
+        'Why most YouTube audio sounds muddy.',
+      ];
+
+      const fromJson = parseHookScoreOutput(
+        hooks,
+        {
+          results: [
+            { hook: hooks[0], score: 71, formula: 'Warning' },
+            { hook: hooks[1], score: 92, formula: 'Experiment' },
+            { hook: hooks[2], score: 64, formula: 'Curiosity Gap' },
+          ],
+        },
+        '',
+      );
+      expect(fromJson).not.toBeNull();
+      expect(fromJson?.scored).toBe(true);
+      expect(fromJson?.topPickHook).toBe(hooks[1]);
+      expect(fromJson?.ranking).toEqual([1, 0, 2]);
+      expect(fromJson?.scores[0]).toMatchObject({
+        hook: hooks[1],
+        score: 92,
+        rank: 1,
+        formula: 'Experiment',
+        isTopPick: true,
+      });
+
+      const fromStdout = parseHookScoreOutput(
+        hooks,
+        null,
+        [
+          '#1  88/100  [Experiment]  I spent 30 days rebuilding my studio audio.',
+          '#2  74/100  [Warning]  Stop buying microphones until you test this.',
+          '#3  58/100  [Question]  Why most YouTube audio sounds muddy.',
+        ].join('\n'),
+      );
+      expect(fromStdout).not.toBeNull();
+      expect(fromStdout?.scored).toBe(true);
+      expect(fromStdout?.topPickHook).toBe(hooks[1]);
+      expect(fromStdout?.ranking).toEqual([1, 0, 2]);
+      expect(fromStdout?.scores.find((s) => s.hook === hooks[1])?.isTopPick).toBe(true);
+      expect(fromStdout?.scores.find((s) => s.hook === hooks[0])?.score).toBe(74);
+    });
+
+    it('scores hooks in evaluateHook and improveHook while keeping existing fields and logging metadata only', async () => {
+      const aiStore = createInMemoryAiRepository();
+      const draftStore = createInMemoryContentDraftRepository();
+      const core = createInMemoryCoreAuthHarness('ws_hook_score');
+      const ytHarness = createInMemoryYouTubeHarness();
+
+      const secretHook = 'CONFIDENTIAL_HOOK_TEXT_ABC_123';
+      const evalPayload = {
+        ...SAMPLE_HOOK_EVAL_JSON,
+        alternativeHooks: [
+          'Alt hook alpha that reveals the fix.',
+          'Alt hook beta with a bold result.',
+        ],
+      };
+      const improvePayload = {
+        ...SAMPLE_HOOK_IMPROVE_JSON,
+        improvedHook: 'Improved hook line that wins attention.',
+        alternativeHooks: [
+          'Alt improved one with strong stakes.',
+          'Alt improved two with concrete numbers.',
+        ],
+      };
+
+      let aiCallCount = 0;
+      const orchestrator = new AiOrchestrator({
+        aiRepo: aiStore.repo,
+        workspaceRepo: core.workspaceRepo,
+        adapters: [
+          createMockAiAdapter({
+            providerId: 'gemini',
+            onGenerate: async (_req, model) => {
+              const payload = aiCallCount === 0 ? evalPayload : improvePayload;
+              aiCallCount += 1;
+              return {
+                providerId: 'gemini',
+                model,
+                text: JSON.stringify(payload),
+                usage: { inputTokens: 120, outputTokens: 180, totalTokens: 300 },
+                latencyMs: 25,
+                finishReason: 'stop' as const,
+              };
+            },
+          }),
+        ],
+      });
+
+      const runnerMock = vi.fn<typeof runToolkitTool>(async (validated) => {
+        const lines = (validated.text ?? '').split('\n');
+        const stdout = lines
+          .map((line, i) => `#${i + 1}  ${90 - i * 10}/100  [Formula ${i + 1}]  ${line}`)
+          .join('\n');
+        return {
+          exitCode: 0,
+          stdout,
+          stderr: '',
+          timedOut: false,
+          json: null,
+        };
+      });
+
+      const engine = new AiContentEngineService({
+        orchestrator,
+        draftRepo: draftStore.repo,
+        youtubeRepo: ytHarness.youtubeRepo,
+        auditRepo: core.auditRepo,
+        toolkitRunner: runnerMock,
+        isToolkitAvailable: () => true,
+      });
+
+      const actor = {
+        workspaceId: 'ws_hook_score',
+        userId: 'usr_owner_1',
+        userEmail: 'owner@nds.local',
+        ipAddress: '127.0.0.1',
+      };
+
+      const evalRes = await engine.evaluateHook(actor, {
+        hookText: secretHook,
+        videoTopic: 'Audio gear',
+        targetAudience: 'Creators',
+        language: 'en',
+        videoStyle: 'curiosity_gap',
+      });
+
+      expect(runnerMock).toHaveBeenCalledTimes(1);
+      const firstCallArg = runnerMock.mock.calls[0][0];
+      expect(firstCallArg.tool.id).toBe('yt-script');
+      expect(firstCallArg.extension).toBe('.txt');
+      expect(firstCallArg.text).toBe(
+        [secretHook, ...evalPayload.alternativeHooks].join('\n'),
+      );
+      expect(evalRes.result.overallScore).toBe(evalPayload.overallScore);
+      expect(evalRes.result.alternativeHooks).toEqual(evalPayload.alternativeHooks);
+      expect(evalRes.result.toolkitScoring?.scored).toBe(true);
+      expect(evalRes.result.toolkitScoring?.topPickHook).toBe(secretHook);
+
+      const improveRes = await engine.improveHook(actor, {
+        hookText: secretHook,
+        videoTopic: 'Audio gear',
+        targetAudience: 'Creators',
+        language: 'en',
+        style: 'curiosity_gap',
+        goal: 'retention',
+      });
+
+      expect(runnerMock).toHaveBeenCalledTimes(2);
+      const secondCallArg = runnerMock.mock.calls[1][0];
+      expect(secondCallArg.tool.id).toBe('yt-script');
+      expect(secondCallArg.text).toBe(
+        [improvePayload.improvedHook, ...improvePayload.alternativeHooks].join('\n'),
+      );
+      expect(improveRes.result.improvedHook).toBe(improvePayload.improvedHook);
+      expect(improveRes.result.toolkitScoring?.scored).toBe(true);
+      expect(improveRes.result.toolkitScoring?.topPickHook).toBe(improvePayload.improvedHook);
+
+      const scoringAudits = core.auditLogs.filter((e) => e.action === 'ai.hook_toolkit_scored');
+      expect(scoringAudits).toHaveLength(2);
+      expect(scoringAudits[0].details).toMatchObject({
+        toolId: 'yt-script',
+        scored: true,
+        exitCode: 0,
+      });
+      // Hook text must NEVER appear in toolkit scoring audit records
+      expect(JSON.stringify(scoringAudits)).not.toContain(secretHook);
+      expect(JSON.stringify(scoringAudits)).not.toContain(improvePayload.improvedHook);
+    });
+
+    it('degrades gracefully with scored: false when toolkit is unavailable or hookscore fails', async () => {
+      const aiStore = createInMemoryAiRepository();
+      const draftStore = createInMemoryContentDraftRepository();
+      const core = createInMemoryCoreAuthHarness('ws_hook_fallback');
+      const ytHarness = createInMemoryYouTubeHarness();
+
+      const orchestrator = new AiOrchestrator({
+        aiRepo: aiStore.repo,
+        workspaceRepo: core.workspaceRepo,
+        adapters: [
+          createMockAiAdapter({
+            providerId: 'gemini',
+            onGenerate: async (_req, model) => ({
+              providerId: 'gemini',
+              model,
+              text: JSON.stringify(SAMPLE_HOOK_EVAL_JSON),
+              usage: { inputTokens: 100, outputTokens: 120, totalTokens: 220 },
+              latencyMs: 20,
+              finishReason: 'stop' as const,
+            }),
+          }),
+        ],
+      });
+
+      const missingEngine = new AiContentEngineService({
+        orchestrator,
+        draftRepo: draftStore.repo,
+        youtubeRepo: ytHarness.youtubeRepo,
+        auditRepo: core.auditRepo,
+        isToolkitAvailable: () => false,
+      });
+
+      const actor = {
+        workspaceId: 'ws_hook_fallback',
+        userId: 'usr_owner_1',
+        userEmail: 'owner@nds.local',
+        ipAddress: '127.0.0.1',
+      };
+
+      const missingRes = await missingEngine.evaluateHook(actor, {
+        hookText: 'Test hook for missing toolkit',
+        videoTopic: 'Testing',
+        targetAudience: 'Creators',
+        language: 'en',
+        videoStyle: 'direct_value',
+      });
+      expect(missingRes.result.overallScore).toBe(SAMPLE_HOOK_EVAL_JSON.overallScore);
+      expect(missingRes.result.alternativeHooks).toEqual(SAMPLE_HOOK_EVAL_JSON.alternativeHooks);
+      expect(missingRes.result.toolkitScoring?.scored).toBe(false);
+      expect(missingRes.result.toolkitScoring?.reason).toBeTruthy();
+
+      const failingEngine = new AiContentEngineService({
+        orchestrator,
+        draftRepo: draftStore.repo,
+        youtubeRepo: ytHarness.youtubeRepo,
+        auditRepo: core.auditRepo,
+        isToolkitAvailable: () => true,
+        toolkitRunner: vi.fn(async () => ({
+          exitCode: 2,
+          stdout: '',
+          stderr: 'python error',
+          timedOut: false,
+          json: null,
+        })),
+      });
+
+      const failingRes = await failingEngine.evaluateHook(actor, {
+        hookText: 'Test hook for failing script',
+        videoTopic: 'Testing',
+        targetAudience: 'Creators',
+        language: 'en',
+        videoStyle: 'direct_value',
+      });
+      expect(failingRes.result.overallScore).toBe(SAMPLE_HOOK_EVAL_JSON.overallScore);
+      expect(failingRes.result.toolkitScoring?.scored).toBe(false);
+      expect(failingRes.result.toolkitScoring?.exitCode).toBe(2);
+      expect(failingRes.result.toolkitScoring?.reason).toBeTruthy();
+    });
+  });
+
   describe('Frontend Module, Routing & Bilingual Translations', () => {
     it('registers toolkit module at /toolkit with EN and AR labels', () => {
       const mod = MODULE_REGISTRY.find((m) => m.id === 'toolkit');
@@ -825,6 +1091,8 @@ describe('Phase 8 — Toolkit Bridge', () => {
         expect(TRANSLATIONS[locale].toolkit.runWithAiBtn).toBeTruthy();
         expect(TRANSLATIONS[locale].toolkit.runWithAiNoProviderTitle).toBeTruthy();
         expect(TRANSLATIONS[locale].toolkit.goToToolCardBtn).toBeTruthy();
+        expect(TRANSLATIONS[locale].aiContent.hookLab.toolkitTopPick).toBeTruthy();
+        expect(TRANSLATIONS[locale].aiContent.hookLab.toolkitScoreLabel).toBeTruthy();
       }
     });
   });

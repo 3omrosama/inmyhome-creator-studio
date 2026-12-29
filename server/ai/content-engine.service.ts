@@ -16,11 +16,14 @@ import type {
   GeneratedScriptDto,
   HookEvaluationDto,
   HookImprovementDto,
+  HookToolkitScoringDto,
   Locale,
   SeoPackageDto,
   ThumbnailAnalysisResultDto,
   TitleAnalysisResultDto,
 } from '../types.ts';
+import { scoreHooksWithToolkit } from '../toolkit/toolkit.hookscore.ts';
+import type { runToolkitTool } from '../toolkit/toolkit.runner.ts';
 import { AiGatewayError, classifyProviderError, sanitizeAiErrorMessage } from './errors.ts';
 import type { ValidatedThumbnailImage } from './image-security.ts';
 import { aiOrchestrator, type AiOrchestrator } from './orchestrator.ts';
@@ -61,6 +64,9 @@ export interface ContentEngineDeps {
   draftRepo?: ContentDraftRepository;
   youtubeRepo?: YouTubeRepository;
   auditRepo?: AuditRepository;
+  toolkitRunner?: typeof runToolkitTool;
+  toolkitRoot?: string;
+  isToolkitAvailable?: (root?: string) => boolean;
 }
 
 export interface AiExecutionEnvelope<T> {
@@ -84,12 +90,56 @@ export class AiContentEngineService {
   private readonly draftRepo: ContentDraftRepository;
   private readonly youtubeRepo: YouTubeRepository;
   private readonly auditRepo: AuditRepository;
+  private readonly toolkitRunner?: typeof runToolkitTool;
+  private readonly toolkitRoot?: string;
+  private readonly isToolkitAvailable?: (root?: string) => boolean;
 
   constructor(deps: ContentEngineDeps = {}) {
     this.orchestrator = deps.orchestrator ?? aiOrchestrator;
     this.draftRepo = deps.draftRepo ?? contentDraftRepository;
     this.youtubeRepo = deps.youtubeRepo ?? youtubeRepository;
     this.auditRepo = deps.auditRepo ?? auditRepository;
+    this.toolkitRunner = deps.toolkitRunner;
+    this.toolkitRoot = deps.toolkitRoot;
+    this.isToolkitAvailable = deps.isToolkitAvailable;
+  }
+
+  /**
+   * Scores generated hook lines with the vendored `yt-script` hookscore tool.
+   * Never throws and never logs hook text; logs only tool execution metadata.
+   */
+  private async attachHookToolkitScoring(
+    actor: ExecutionActorContext,
+    hooks: string[],
+  ): Promise<HookToolkitScoringDto> {
+    const scoring = await scoreHooksWithToolkit(hooks, {
+      root: this.toolkitRoot,
+      runner: this.toolkitRunner,
+      isAvailable: this.isToolkitAvailable,
+    });
+
+    try {
+      await this.auditRepo.append({
+        workspaceId: actor.workspaceId,
+        actorUserId: actor.userId,
+        actorEmail: actor.userEmail,
+        action: 'ai.hook_toolkit_scored',
+        resourceType: 'toolkit_tool',
+        resourceId: 'yt-script',
+        ipAddress: actor.ipAddress,
+        outcome: scoring.scored ? 'success' : 'error',
+        details: {
+          toolId: 'yt-script',
+          scored: scoring.scored,
+          exitCode: scoring.exitCode,
+          hookCount: hooks.filter((h) => h.trim().length > 0).length,
+        },
+      });
+    } catch {
+      // Audit write failure must never fail hook generation/scoring
+    }
+
+    return scoring;
   }
 
   /**
@@ -415,7 +465,7 @@ export class AiContentEngineService {
       context,
     });
 
-    return this.runTrackedTask<HookEvaluationDto>({
+    const envelope = await this.runTrackedTask<HookEvaluationDto>({
       actor,
       taskType: 'hook_generation_scoring',
       generationType: 'hook_evaluate',
@@ -427,6 +477,19 @@ export class AiContentEngineService {
       overrideModel: input.model,
       parse: (raw) => parseHookEvaluation(raw, input.hookText, input.language),
     });
+
+    const toolkitScoring = await this.attachHookToolkitScoring(actor, [
+      input.hookText,
+      ...envelope.result.alternativeHooks,
+    ]);
+
+    return {
+      ...envelope,
+      result: {
+        ...envelope.result,
+        toolkitScoring,
+      },
+    };
   }
 
   async improveHook(
@@ -448,7 +511,7 @@ export class AiContentEngineService {
       context,
     });
 
-    return this.runTrackedTask<HookImprovementDto>({
+    const envelope = await this.runTrackedTask<HookImprovementDto>({
       actor,
       taskType: 'hook_generation_scoring',
       generationType: 'hook_improve',
@@ -460,6 +523,19 @@ export class AiContentEngineService {
       overrideModel: input.model,
       parse: (raw) => parseHookImprovement(raw, input.hookText, input.language),
     });
+
+    const toolkitScoring = await this.attachHookToolkitScoring(actor, [
+      envelope.result.improvedHook,
+      ...envelope.result.alternativeHooks,
+    ]);
+
+    return {
+      ...envelope,
+      result: {
+        ...envelope.result,
+        toolkitScoring,
+      },
+    };
   }
 
   async analyzeTitles(

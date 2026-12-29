@@ -363,6 +363,8 @@ export interface TranslationDictionary {
       improvedLabel: string;
       useHook: string;
       emptyState: string;
+      toolkitTopPick: string;
+      toolkitScoreLabel: string;
     };
     titleThumbLab: {
       heading: string;
@@ -1518,6 +1520,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         improvedLabel: 'Improved Hook',
         useHook: 'Load into Editor',
         emptyState: 'Paste a candidate opening hook and run an evaluation or improvement pass to view the 8-criterion scorecard and alternatives.',
+        toolkitTopPick: 'Top Pick',
+        toolkitScoreLabel: 'Hook Score',
       },
       titleThumbLab: {
         heading: 'Title & Thumbnail Lab',
@@ -2785,6 +2789,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         improvedLabel: 'الافتتاحية المحسّنة',
         useHook: 'اعتماد في المحرر',
         emptyState: 'أدخل افتتاحية مقترحة وشغّل التقييم أو التحسين لعرض بطاقة المعايير الثمانية والبدائل.',
+        toolkitTopPick: 'الأعلى تقييماً',
+        toolkitScoreLabel: 'تقييم الخطاف',
       },
       titleThumbLab: {
         heading: 'مختبر العناوين والصور المصغرة',

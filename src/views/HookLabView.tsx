@@ -11,6 +11,8 @@ import type {
   AiExecutionEnvelope,
   HookEvaluation,
   HookImprovement,
+  HookToolkitScore,
+  HookToolkitScoring,
   Locale,
   ModuleId,
   YouTubeChannelItem,
@@ -166,6 +168,41 @@ export const HookLabView: React.FC<HookLabViewProps> = ({ t, locale, onNavigate 
     if (score >= 75) return 'text-emerald-600 dark:text-emerald-400';
     if (score >= 55) return 'text-amber-600 dark:text-amber-400';
     return 'text-rose-600 dark:text-rose-400';
+  };
+
+  const findToolkitScore = (
+    scoring: HookToolkitScoring | undefined,
+    hookLine: string,
+  ): HookToolkitScore | null => {
+    if (!scoring?.scored || scoring.scores.length === 0) return null;
+    const norm = hookLine.replace(/\s+/g, ' ').trim().toLowerCase();
+    return (
+      scoring.scores.find((s) => s.hook.replace(/\s+/g, ' ').trim().toLowerCase() === norm) ?? null
+    );
+  };
+
+  const renderToolkitScoreBadge = (entry: HookToolkitScore | null) => {
+    if (!entry) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+        <span
+          className={`text-[11px] font-semibold tabular-nums ${scoreTone(entry.score)}`}
+          title={hl.toolkitScoreLabel}
+        >
+          <bdi dir="ltr">{entry.score} / 100</bdi>
+        </span>
+        {entry.isTopPick && (
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+            {hl.toolkitTopPick}
+          </span>
+        )}
+        {entry.formula && (
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {entry.formula}
+          </span>
+        )}
+      </div>
+    );
   };
 
   const outputDir = outputLanguage === 'ar' ? 'rtl' : 'ltr';
@@ -423,14 +460,19 @@ export const HookLabView: React.FC<HookLabViewProps> = ({ t, locale, onNavigate 
                       <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                         {hl.alternatives}
                       </h4>
-                      {evaluation.alternativeHooks.map((alt, i) => (
+                      {evaluation.alternativeHooks.map((alt, i) => {
+                        const toolkitScore = findToolkitScore(evaluation.toolkitScoring, alt);
+                        return (
                         <div
                           key={i}
                           className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 flex items-start justify-between gap-3"
                         >
-                          <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-                            {alt}
-                          </p>
+                          <div className="min-w-0">
+                            <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                              {alt}
+                            </p>
+                            {renderToolkitScoreBadge(toolkitScore)}
+                          </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
@@ -453,7 +495,8 @@ export const HookLabView: React.FC<HookLabViewProps> = ({ t, locale, onNavigate 
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -511,6 +554,9 @@ export const HookLabView: React.FC<HookLabViewProps> = ({ t, locale, onNavigate 
                       <p className="text-sm font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
                         {improvement.improvedHook}
                       </p>
+                      {renderToolkitScoreBadge(
+                        findToolkitScore(improvement.toolkitScoring, improvement.improvedHook),
+                      )}
                     </div>
                   </div>
 
@@ -525,16 +571,21 @@ export const HookLabView: React.FC<HookLabViewProps> = ({ t, locale, onNavigate 
                       <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                         {hl.alternatives}
                       </h4>
-                      {improvement.alternativeHooks.map((alt, i) => (
+                      {improvement.alternativeHooks.map((alt, i) => {
+                        const toolkitScore = findToolkitScore(improvement.toolkitScoring, alt);
+                        return (
                         <div
                           key={i}
                           className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 flex items-start justify-between gap-3"
                         >
-                          <p className="text-sm text-slate-800 dark:text-slate-200">{alt}</p>
+                          <div className="min-w-0">
+                            <p className="text-sm text-slate-800 dark:text-slate-200">{alt}</p>
+                            {renderToolkitScoreBadge(toolkitScore)}
+                          </div>
                           <button
                             type="button"
                             onClick={() => copyText(`imp-${i}`, alt)}
-                            className="p-1.5 rounded border border-slate-200 dark:border-slate-800 text-slate-500"
+                            className="p-1.5 rounded border border-slate-200 dark:border-slate-800 text-slate-500 shrink-0"
                           >
                             {copiedIdx === `imp-${i}` ? (
                               <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -543,7 +594,8 @@ export const HookLabView: React.FC<HookLabViewProps> = ({ t, locale, onNavigate 
                             )}
                           </button>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

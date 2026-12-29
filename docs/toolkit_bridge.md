@@ -81,8 +81,11 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 | App Module | Service / Entry Point | Delegated Toolkit Tool | Failure Behavior When Toolkit Missing |
 | --- | --- | --- | --- |
 | Chapters Generator | `server/chapters/chapters.service.ts` (`generateChapters`) | `yt-chapters` (`skills/yt-chapters/chapters.py --target N --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED` via the existing Chapters error envelope (no fallback to legacy AI/TypeScript selection) |
+| Hook Scoring (Hook Lab) | `server/ai/content-engine.service.ts` (`evaluateHook`, `improveHook`) + `server/toolkit/toolkit.hookscore.ts` | `yt-script` (`skills/yt-script/hookscore.py`, one hook per line) via `runToolkitTool` | Additive only: never fails the request; returns hooks unchanged with `toolkitScoring: { scored: false, reason }` (no DB migration) |
 
 **Removed legacy helper:** `parseAiChaptersJson` in `server/chapters/chapters.service.ts` has been removed, and chapter generation no longer calls the AI orchestrator.
+
+**Hook scoring notes:** Scores are returned in the response payload only (no schema migration required) and audit logging records `ai.hook_toolkit_scored` with `{ toolId, scored, exitCode, hookCount }` — hook text is never logged.
 
 **What still runs in TypeScript:**
 - `validateYouTubeChapters` in `server/chapters/chapters.service.ts` — retained because it is imported by `server/publishing/validation.ts` and used by `updateDraft`, `validateDraft`, `approveDraft`, and `exportDraft`.
