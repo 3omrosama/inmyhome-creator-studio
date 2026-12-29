@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image as ImageIcon, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Image as ImageIcon, Plus, Save, ShieldCheck, Sparkles, Trash2, Upload } from 'lucide-react';
 import { ChannelContextSelect, ProviderErrorBanner } from '../components/AiProviderBanner';
 import type { TranslationDictionary } from '../i18n/translations';
 import { ApiError, apiRequest } from '../lib/api';
@@ -9,6 +9,8 @@ import type {
   ModuleId,
   ThumbnailAnalysisResult,
   TitleAnalysisResult,
+  TitleCandidateLint,
+  TitleLintSummary,
   YouTubeChannelItem,
 } from '../types/studio';
 
@@ -55,8 +57,11 @@ export const TitleThumbnailLabView: React.FC<TitleThumbnailLabViewProps> = ({
 
   // Titles state
   const [candidates, setCandidates] = useState<string[]>(['', '']);
+  const [thumbText, setThumbText] = useState('');
   const [titleResult, setTitleResult] = useState<TitleAnalysisResult | null>(null);
   const [titleRunId, setTitleRunId] = useState<string | null>(null);
+  const [lintSummary, setLintSummary] = useState<TitleLintSummary | null>(null);
+  const [lintUnavailable, setLintUnavailable] = useState<string | null>(null);
 
   // Thumbnail state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -65,7 +70,7 @@ export const TitleThumbnailLabView: React.FC<TitleThumbnailLabViewProps> = ({
   const [thumbResult, setThumbResult] = useState<ThumbnailAnalysisResult | null>(null);
   const [thumbRunId, setThumbRunId] = useState<string | null>(null);
 
-  const [busy, setBusy] = useState<'titles' | 'thumbnail' | 'save' | null>(null);
+  const [busy, setBusy] = useState<'titles' | 'lint' | 'thumbnail' | 'save' | null>(null);
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -123,6 +128,97 @@ export const TitleThumbnailLabView: React.FC<TitleThumbnailLabViewProps> = ({
       setBusy(null);
     }
   };
+
+  const handleLintTitles = async () => {
+    const cleaned = candidates.map((c) => c.trim()).filter(Boolean);
+    if (cleaned.length === 0) return;
+    setError(null);
+    setNotice(null);
+    setLintUnavailable(null);
+    setBusy('lint');
+    try {
+      const payload =
+        cleaned.length === 1
+          ? { title: cleaned[0], thumb: thumbText.trim() || undefined }
+          : { titles: cleaned, thumb: thumbText.trim() || undefined };
+      const res = await apiRequest<TitleLintSummary>('/api/v1/toolkit/title-lint', {
+        method: 'POST',
+        body: payload,
+      });
+      setLintSummary(res);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'TOOLKIT_NOT_INSTALLED') {
+        setLintUnavailable(tt.lintUnavailableHint);
+      } else {
+        setLintUnavailable(err instanceof Error ? err.message : tt.lintUnavailableHint);
+      }
+      setLintSummary(null);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const lintScoreTone = (score: number) => {
+    if (score >= 80) return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+    if (score >= 60) return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+    return 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+  };
+
+  const renderLintChip = (lint: TitleCandidateLint) => (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold tabular-nums shrink-0 ${lintScoreTone(lint.score)}`}
+      title={tt.lintScoreLabel}
+    >
+      <bdi dir="ltr">{lint.score}/100</bdi>
+      <span className="opacity-60">·</span>
+      <bdi dir="ltr">{lint.chars}</bdi>
+      <span>{tt.lintCharsUnit}</span>
+    </span>
+  );
+
+  const renderLintDetails = (lint: TitleCandidateLint) => (
+    <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+      {lint.issues.length > 0 ? (
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3 shrink-0" />
+            <span>{tt.lintIssuesTitle}</span>
+          </p>
+          <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
+            {lint.issues.map((issue, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <bdi
+                  dir="ltr"
+                  className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-800 dark:text-amber-200 shrink-0"
+                >
+                  {issue.key}
+                </bdi>
+                <span className="leading-relaxed">{issue.message}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <span>{tt.lintNoIssues}</span>
+        </p>
+      )}
+      {lint.good.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
+            <span>{tt.lintGoodTitle}</span>
+          </p>
+          <ul className="list-disc list-inside text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
+            {lint.good.map((msg, i) => (
+              <li key={i}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 
   const handleAnalyzeThumbnail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -324,21 +420,83 @@ export const TitleThumbnailLabView: React.FC<TitleThumbnailLabViewProps> = ({
               </div>
             ))}
 
-            <button
-              type="submit"
-              disabled={
-                busy !== null ||
-                videoTopic.trim().length < 3 ||
-                candidates.every((c) => c.trim().length === 0)
-              }
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium mt-2"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>{busy === 'titles' ? tt.analyzing : tt.analyzeTitlesBtn}</span>
-            </button>
+            <div className="pt-1">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                {tt.thumbTextLabel}
+              </label>
+              <input
+                type="text"
+                value={thumbText}
+                onChange={(e) => setThumbText(e.target.value)}
+                placeholder={tt.thumbTextPlaceholder}
+                maxLength={200}
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+              <button
+                type="button"
+                disabled={busy !== null || candidates.every((c) => c.trim().length === 0)}
+                onClick={handleLintTitles}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-900 dark:text-slate-100 text-sm font-medium"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>{busy === 'lint' ? tt.linting : tt.lintTitlesBtn}</span>
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  busy !== null ||
+                  videoTopic.trim().length < 3 ||
+                  candidates.every((c) => c.trim().length === 0)
+                }
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{busy === 'titles' ? tt.analyzing : tt.analyzeTitlesBtn}</span>
+              </button>
+            </div>
           </form>
 
           <div className="xl:col-span-7 space-y-4">
+            {(lintUnavailable || (titleResult?.toolkitLint && !titleResult.toolkitLint.available)) && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="text-xs space-y-0.5">
+                  <p className="font-semibold text-amber-800 dark:text-amber-200">
+                    {tt.lintUnavailableTitle}
+                  </p>
+                  <p className="text-amber-700 dark:text-amber-300">
+                    {lintUnavailable || titleResult?.toolkitLint?.reason || tt.lintUnavailableHint}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {lintSummary && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{tt.lintResultsTitle}</span>
+                </h3>
+                {lintSummary.ranked.map((item, idx) => (
+                  <div
+                    key={`${item.title}-${idx}`}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {item.title}
+                      </h4>
+                      {renderLintChip(item)}
+                    </div>
+                    {renderLintDetails(item)}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {titleResult && (
               <>
                 <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -369,13 +527,16 @@ export const TitleThumbnailLabView: React.FC<TitleThumbnailLabViewProps> = ({
                     key={idx}
                     className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-3"
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {cand.title}
                       </h4>
-                      <span className="text-lg font-bold tabular-nums text-blue-600 dark:text-blue-400 shrink-0">
-                        {cand.overallScore}/100
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {cand.lint && renderLintChip(cand.lint)}
+                        <span className="text-lg font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                          <bdi dir="ltr">{cand.overallScore}/100</bdi>
+                        </span>
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {cand.criteria.map((cr) => {
@@ -404,6 +565,7 @@ export const TitleThumbnailLabView: React.FC<TitleThumbnailLabViewProps> = ({
                         {cand.explanation}
                       </p>
                     )}
+                    {cand.lint && renderLintDetails(cand.lint)}
                   </div>
                 ))}
 

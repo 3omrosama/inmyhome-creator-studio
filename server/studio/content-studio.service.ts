@@ -8,6 +8,12 @@ import { EXTERNAL_PUBLISHING_DISABLED_CODE } from '../publishing/guard.ts';
 import { publishingService, type PublishingService } from '../publishing/publishing.service.ts';
 import { auditRepository, type AuditRepository } from '../repositories/audit.repository.ts';
 import {
+  lintTitlePackage,
+  mergeTitleLintIntoSection,
+  ToolkitTitleLintError,
+} from '../toolkit/toolkit.title.ts';
+import type { runToolkitTool } from '../toolkit/toolkit.runner.ts';
+import {
   contentDraftRepository,
   type ContentDraftRepository,
 } from '../repositories/content-draft.repository.ts';
@@ -92,6 +98,10 @@ export interface ContentStudioServiceDeps {
   draftRepo?: ContentDraftRepository;
   publishingSvc?: PublishingService;
   auditRepo?: AuditRepository;
+  titleLinter?: typeof lintTitlePackage;
+  toolkitRoot?: string;
+  isToolkitAvailable?: (root?: string) => boolean;
+  toolkitRunner?: typeof runToolkitTool;
 }
 
 export interface CreateStudioProjectInput {
@@ -142,6 +152,10 @@ export class ContentStudioService {
   private readonly draftRepo: ContentDraftRepository;
   private readonly publishingSvc: PublishingService;
   private readonly auditRepo: AuditRepository;
+  private readonly titleLinter: typeof lintTitlePackage;
+  private readonly toolkitRoot?: string;
+  private readonly isToolkitAvailable?: (root?: string) => boolean;
+  private readonly toolkitRunner?: typeof runToolkitTool;
 
   constructor(deps: ContentStudioServiceDeps = {}) {
     this.repo = deps.repo ?? contentStudioRepository;
@@ -150,6 +164,10 @@ export class ContentStudioService {
     this.draftRepo = deps.draftRepo ?? contentDraftRepository;
     this.publishingSvc = deps.publishingSvc ?? publishingService;
     this.auditRepo = deps.auditRepo ?? auditRepository;
+    this.titleLinter = deps.titleLinter ?? lintTitlePackage;
+    this.toolkitRoot = deps.toolkitRoot;
+    this.isToolkitAvailable = deps.isToolkitAvailable;
+    this.toolkitRunner = deps.toolkitRunner;
   }
 
   private async audit(
@@ -919,12 +937,61 @@ export class ContentStudioService {
         providerId: options.overrideProviderId,
         model: options.overrideModel,
       });
+
+      const titlesToLint = [
+        brief.workingTitle || project.title,
+        ...(Array.isArray(envelope.result.candidates)
+          ? envelope.result.candidates.map((c) => c.title)
+          : []),
+        ...(Array.isArray(envelope.result.alternativeTitles)
+          ? envelope.result.alternativeTitles
+          : []),
+      ].filter((t, idx, arr) => typeof t === 'string' && t.trim().length > 0 && arr.indexOf(t) === idx);
+
+      let mergedResult = envelope.result;
+      try {
+        const lintSummary = await this.titleLinter(
+          { titles: titlesToLint.length > 0 ? titlesToLint : [project.title] },
+          {
+            root: this.toolkitRoot,
+            isAvailable: this.isToolkitAvailable,
+            runner: this.toolkitRunner,
+          },
+        );
+        mergedResult = mergeTitleLintIntoSection(envelope.result, lintSummary);
+        await this.audit(actor, 'studio.titles_toolkit_linted', 'toolkit_tool', 'yt-package', 'success', {
+          projectId: project.id,
+          toolId: 'yt-package',
+          titleCount: titlesToLint.length,
+          topScore: lintSummary.score,
+        }).catch(() => {});
+      } catch (lintErr) {
+        const reason =
+          lintErr instanceof ToolkitTitleLintError
+            ? lintErr.message
+            : 'Title linter is unavailable.';
+        mergedResult = {
+          ...envelope.result,
+          toolkitLint: {
+            available: false,
+            reason,
+            ranked: [],
+          },
+        };
+        await this.audit(actor, 'studio.titles_toolkit_linted', 'toolkit_tool', 'yt-package', 'error', {
+          projectId: project.id,
+          toolId: 'yt-package',
+          titleCount: titlesToLint.length,
+          errorCode: lintErr instanceof ToolkitTitleLintError ? lintErr.code : 'TOOLKIT_TITLE_LINT_ERROR',
+        }).catch(() => {});
+      }
+
       return this.repo.createOrAppendVariant({
         workspaceId: actor.workspaceId,
         projectId: project.id,
         sectionType,
         origin: 'AI_GENERATED',
-        contentJson: envelope.result as unknown as Record<string, unknown>,
+        contentJson: mergedResult as unknown as Record<string, unknown>,
         generationRunId: envelope.run.id,
         providerId: envelope.providerId,
         model: envelope.model,

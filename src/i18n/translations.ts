@@ -388,6 +388,18 @@ export interface TranslationDictionary {
       compareEmpty: string;
       saveTitleDraft: string;
       saveThumbDraft: string;
+      thumbTextLabel: string;
+      thumbTextPlaceholder: string;
+      lintTitlesBtn: string;
+      linting: string;
+      lintResultsTitle: string;
+      lintScoreLabel: string;
+      lintCharsUnit: string;
+      lintIssuesTitle: string;
+      lintGoodTitle: string;
+      lintNoIssues: string;
+      lintUnavailableTitle: string;
+      lintUnavailableHint: string;
     };
     seoStudio: {
       heading: string;
@@ -1545,6 +1557,18 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         compareEmpty: 'Analyze at least one title and upload a thumbnail critique to compare your packaging side by side.',
         saveTitleDraft: 'Save Title Analysis Draft',
         saveThumbDraft: 'Save Thumbnail Analysis Draft',
+        thumbTextLabel: 'Thumbnail Text (Optional, for lint check)',
+        thumbTextPlaceholder: 'e.g. 3X FASTER',
+        lintTitlesBtn: 'Lint Titles',
+        linting: 'Linting...',
+        lintResultsTitle: 'Title Lint Results',
+        lintScoreLabel: 'Lint Score',
+        lintCharsUnit: 'chars',
+        lintIssuesTitle: 'Issues',
+        lintGoodTitle: 'What Works',
+        lintNoIssues: 'No issues found.',
+        lintUnavailableTitle: 'Title Linter Unavailable',
+        lintUnavailableHint: 'The youtube-agent-skill toolkit is not installed on this server. AI title analysis still works normally.',
       },
       seoStudio: {
         heading: 'SEO Studio',
@@ -2814,6 +2838,18 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         compareEmpty: 'حلّل عنواناً واحداً على الأقل وارفع صورة مصغرة لتحليلها ثم قارن التناسق بينهما هنا.',
         saveTitleDraft: 'حفظ تحليل العناوين كمسودة',
         saveThumbDraft: 'حفظ تحليل الصورة كمسودة',
+        thumbTextLabel: 'نص الصورة المصغرة (اختياري للفحص)',
+        thumbTextPlaceholder: 'مثال: أسرع 3 مرات',
+        lintTitlesBtn: 'فحص العناوين',
+        linting: 'جارٍ الفحص...',
+        lintResultsTitle: 'نتائج فحص العناوين',
+        lintScoreLabel: 'درجة الفحص',
+        lintCharsUnit: 'حرف',
+        lintIssuesTitle: 'الملاحظات',
+        lintGoodTitle: 'نقاط القوة',
+        lintNoIssues: 'لا توجد ملاحظات.',
+        lintUnavailableTitle: 'أداة فحص العناوين غير متاحة',
+        lintUnavailableHint: 'حزمة youtube-agent-skill غير مثبّتة على هذا الخادم. يظل تحليل العناوين بالذكاء الاصطناعي يعمل بشكل طبيعي.',
       },
       seoStudio: {
         heading: 'استوديو السيو (SEO Studio)',

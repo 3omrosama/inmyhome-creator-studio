@@ -27,7 +27,7 @@ Only the six tools defined statically in `server/toolkit/toolkit.registry.ts` ca
 | --- | --- | --- | --- | --- |
 | `yt-chapters` | `skills/yt-chapters/chapters.py` | `file` | `.srt`, `.vtt`, `.json` | `--target` (int 1–100), `--json` (bool) |
 | `yt-edit` | `skills/yt-edit/deadair.py` | `file` | `.srt`, `.vtt`, `.json` | `--floor` (number 0.05–30), `--json` (bool) |
-| `yt-package` | `skills/yt-package/title.py` | `text_or_flags` | `.txt` | `--title` (string ≤ 300), `--thumb` (string ≤ 200) |
+| `yt-package` | `skills/yt-package/title.py` | `text_or_flags` | `.txt` | `--title` (string ≤ 300), `--thumb` (string ≤ 200), `--json` (bool) |
 | `yt-retention` | `skills/yt-retention/retention.py` | `file` | `.csv` | `--duration` (int 1–86400), `--json` (bool) |
 | `yt-script` | `skills/yt-script/hookscore.py` | `text_or_flags` | `.txt` | `--hook` (string ≤ 1000) |
 | `yt-viral` | `skills/yt-viral/swipe.py` | `file` | `.json` | `--min` (number 0.1–1000) |
@@ -43,6 +43,7 @@ All routes are mounted behind `requireAuth` at `/api/v1/toolkit`:
 - `GET /api/v1/toolkit/skills/:id` — returns `{ skill }` including full verbatim `SKILL.md` body and `runnable`. Rejects malformed IDs with `400`, missing skills with `404`, and missing toolkit installs with `503`.
 - `POST /api/v1/toolkit/skills/:id/run` — runs one of the five prompt-only skills (`yt-audit`, `yt-comment`, `yt-plan`, `yt-seo`, `yt-shorts`) through the workspace AI orchestrator with `systemInstruction` set to the skill's frontmatter-stripped `SKILL.md` body and `prompt` set to the user input. Accepts `{ input, providerId?, model?, locale? }` (input must be non-empty and ≤ 20,000 characters), returns `{ skillId, text, providerId, model, latencyMs }`, and maps missing/disabled provider configuration (`AiConfigurationError`) to HTTP `422` (`AI_PROVIDER_NOT_CONFIGURED`) directing the user to AI Provider Settings.
 - `POST /api/v1/toolkit/run` — validates `{ toolId, text?, filename?, flags? }` (scoped 3 MB JSON body limit; 2 MB max input content), executes the whitelisted script, logs metadata-only audit event `toolkit.tool_executed`, and returns `{ exitCode, stdout, stderr, timedOut, json }`.
+- `POST /api/v1/toolkit/title-lint` — runs `yt-package` (`skills/yt-package/title.py --json`) directly without requiring an AI provider. Accepts `{ title, thumb? }` or `{ titles: [], thumb? }`, returns `{ score, chars, issues: [{ key, message }], good, ranked }`, maps missing toolkit to HTTP `503 TOOLKIT_NOT_INSTALLED`, and logs metadata-only audit event `toolkit.title_linted` (never logs title/thumbnail text).
 
 Existing endpoints (including `/api/v1/system/overview`) and database migrations remain unchanged.
 
@@ -82,10 +83,17 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 | --- | --- | --- | --- |
 | Chapters Generator | `server/chapters/chapters.service.ts` (`generateChapters`) | `yt-chapters` (`skills/yt-chapters/chapters.py --target N --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED` via the existing Chapters error envelope (no fallback to legacy AI/TypeScript selection) |
 | Hook Scoring (Hook Lab) | `server/ai/content-engine.service.ts` (`evaluateHook`, `improveHook`) + `server/toolkit/toolkit.hookscore.ts` | `yt-script` (`skills/yt-script/hookscore.py`, one hook per line) via `runToolkitTool` | Additive only: never fails the request; returns hooks unchanged with `toolkitScoring: { scored: false, reason }` (no DB migration) |
+| Title & Thumbnail Lab | `server/studio/content-studio.service.ts` (`titles` task) + `server/toolkit/toolkit.title.ts` + `POST /api/v1/toolkit/title-lint` | `yt-package` (`skills/yt-package/title.py --title "<t>" [--thumb "<t>"] --json` or `titles.txt --json`) via `runToolkitTool` | In Studio `titles` task: keeps AI result unchanged with `toolkitLint: { available: false, reason, ranked: [] }`. Direct `/title-lint` route returns HTTP `503 TOOLKIT_NOT_INSTALLED`. |
 
 **Removed legacy helper:** `parseAiChaptersJson` in `server/chapters/chapters.service.ts` has been removed, and chapter generation no longer calls the AI orchestrator.
 
 **Hook scoring notes:** Scores are returned in the response payload only (no schema migration required) and audit logging records `ai.hook_toolkit_scored` with `{ toolId, scored, exitCode, hookCount }` — hook text is never logged.
+
+**Title linting (`yt-package`) contract & section JSON shape:**
+- Single CLI: `python3 title.py --title "<t>" [--thumb "<t>"] --json` → `{ title, chars, score, issues: [[key, message], ...], good: [message, ...] }`.
+- Batch CLI: `python3 title.py titles.txt --json` → ranked array of the same objects.
+- Additive `TITLES` section JSON fields: each entry in `candidates[]` gains optional `lint: { score, chars, issues: [{ key, message }], good: string[] }`; the top-level section gains optional `toolkitLint: { available, reason?, ranked }`. `recommendedTitle` is chosen by `title.py` score first with the AI recommendation/score as tie-break.
+- Audit logging records `studio.titles_toolkit_linted` / `toolkit.title_linted` with metadata only — title and thumbnail text are never logged.
 
 **What still runs in TypeScript:**
 - `validateYouTubeChapters` in `server/chapters/chapters.service.ts` — retained because it is imported by `server/publishing/validation.ts` and used by `updateDraft`, `validateDraft`, `approveDraft`, and `exportDraft`.

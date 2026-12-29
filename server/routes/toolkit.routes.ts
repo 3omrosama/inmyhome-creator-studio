@@ -19,6 +19,10 @@ import {
   listToolkitSkills,
   ToolkitMissingError,
 } from '../toolkit/toolkit.skills.ts';
+import {
+  lintTitlePackage,
+  ToolkitTitleLintError,
+} from '../toolkit/toolkit.title.ts';
 
 export interface ToolkitRouterDeps {
   requireAuth: RequestHandler;
@@ -28,6 +32,7 @@ export interface ToolkitRouterDeps {
   isAvailable?: (root?: string) => boolean;
   runner?: typeof runToolkitTool;
   skillRunner?: typeof runSkill;
+  titleLinter?: typeof lintTitlePackage;
 }
 
 function sendOk(res: Response, data: unknown, status = 200) {
@@ -62,6 +67,7 @@ export function createToolkitRouter(deps: ToolkitRouterDeps): Router {
   const checkAvailable = deps.isAvailable ?? toolkitAvailable;
   const runner = deps.runner ?? runToolkitTool;
   const executeSkill = deps.skillRunner ?? runSkill;
+  const titleLinter = deps.titleLinter ?? lintTitlePackage;
 
   router.get('/tools', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     const root = deps.root ?? getToolkitRoot();
@@ -337,6 +343,106 @@ export function createToolkitRouter(deps: ToolkitRouterDeps): Router {
       );
     }
   });
+
+  router.post(
+    '/title-lint',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {}) as Record<string, unknown>;
+
+      if (body.title !== undefined && body.title !== null && typeof body.title !== 'string') {
+        sendError(res, 400, 'INVALID_TITLE_INPUT', 'title must be a string.');
+        return;
+      }
+      if (body.thumb !== undefined && body.thumb !== null && typeof body.thumb !== 'string') {
+        sendError(res, 400, 'INVALID_TITLE_INPUT', 'thumb must be a string.');
+        return;
+      }
+      if (body.titles !== undefined && body.titles !== null && !Array.isArray(body.titles)) {
+        sendError(res, 400, 'INVALID_TITLE_INPUT', 'titles must be an array of strings.');
+        return;
+      }
+
+      const rawTitles = Array.isArray(body.titles) ? body.titles : undefined;
+      if (rawTitles && rawTitles.some((item) => typeof item !== 'string')) {
+        sendError(res, 400, 'INVALID_TITLE_INPUT', 'Every entry in titles must be a string.');
+        return;
+      }
+
+      const root = deps.root ?? getToolkitRoot();
+      const session = req.session!;
+      const mode = typeof body.title === 'string' && body.title.trim().length > 0 ? 'single' : 'batch';
+      const titleCount =
+        mode === 'single'
+          ? 1
+          : (rawTitles as string[] | undefined)?.filter((t) => t.trim().length > 0).length ?? 0;
+
+      try {
+        const result = await titleLinter(
+          {
+            title: typeof body.title === 'string' ? body.title : undefined,
+            thumb: typeof body.thumb === 'string' ? body.thumb : undefined,
+            titles: rawTitles as string[] | undefined,
+          },
+          {
+            root,
+            isAvailable: checkAvailable,
+            runner: deps.runner,
+          },
+        );
+
+        // Metadata only — never log title or thumbnail text.
+        await auditRepo.append({
+          workspaceId: session.workspaceId,
+          actorUserId: session.sub,
+          actorEmail: session.email,
+          action: 'toolkit.title_linted',
+          resourceType: 'toolkit_tool',
+          resourceId: 'yt-package',
+          ipAddress: getClientIp(req),
+          outcome: 'success',
+          details: {
+            toolId: 'yt-package',
+            mode,
+            titleCount,
+            topScore: result.score,
+          },
+        });
+
+        sendOk(res, result);
+      } catch (error) {
+        const errorCode =
+          error instanceof ToolkitTitleLintError ? error.code : 'TOOLKIT_TITLE_LINT_ERROR';
+        await auditRepo
+          .append({
+            workspaceId: session.workspaceId,
+            actorUserId: session.sub,
+            actorEmail: session.email,
+            action: 'toolkit.title_linted',
+            resourceType: 'toolkit_tool',
+            resourceId: 'yt-package',
+            ipAddress: getClientIp(req),
+            outcome: 'error',
+            details: {
+              toolId: 'yt-package',
+              mode,
+              titleCount,
+              errorCode,
+            },
+          })
+          .catch(() => {});
+
+        if (error instanceof ToolkitTitleLintError) {
+          sendError(res, error.httpStatus, error.code, error.message);
+          return;
+        }
+        console.error('[Toolkit API Error]', error instanceof Error ? error.name : 'UnknownError');
+        sendError(res, 500, 'TOOLKIT_TITLE_LINT_ERROR', 'Failed to lint title package.');
+      }
+    },
+  );
 
   return router;
 }

@@ -188,6 +188,28 @@ export interface TitleCriterionScoreDto {
   note: string;
 }
 
+export interface TitleLintIssueDto {
+  key: string;
+  message: string;
+}
+
+export interface TitleCandidateLintDto {
+  score: number;
+  chars: number;
+  issues: TitleLintIssueDto[];
+  good: string[];
+}
+
+export interface TitleLintResultDto extends TitleCandidateLintDto {
+  title: string;
+}
+
+export interface TitleToolkitLintMetaDto {
+  available: boolean;
+  reason?: string;
+  ranked: TitleLintResultDto[];
+}
+
 export interface TitleCandidateAnalysisDto {
   title: string;
   overallScore: number;
@@ -196,6 +218,7 @@ export interface TitleCandidateAnalysisDto {
   strengths: string[];
   weaknesses: string[];
   suggestedImprovements: string[];
+  lint?: TitleCandidateLintDto;
 }
 
 export interface TitleAnalysisResultDto {
@@ -203,6 +226,7 @@ export interface TitleAnalysisResultDto {
   recommendedTitle: string;
   alternativeTitles: string[];
   disclaimer: string;
+  toolkitLint?: TitleToolkitLintMetaDto;
 }
 
 export interface ThumbnailCriterionDto {

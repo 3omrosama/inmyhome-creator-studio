@@ -109,7 +109,7 @@ export const TOOLKIT_TOOLS: readonly ToolkitToolDefinition[] = [
     defaultExtension: '.txt',
     inputLabel: 'Candidate titles (one per line, optional when --title is provided)',
     inputHint: 'Paste multiple titles one per line, or leave empty and pass Title + Thumbnail text flags.',
-    supportsJson: false,
+    supportsJson: true,
     flags: [
       {
         key: 'title',
@@ -125,8 +125,15 @@ export const TOOLKIT_TOOLS: readonly ToolkitToolDefinition[] = [
         type: 'string',
         maxLength: 200,
       },
+      {
+        key: 'json',
+        cliFlag: '--json',
+        label: 'JSON output',
+        type: 'boolean',
+        defaultValue: true,
+      },
     ],
-    example: 'title.py --title "How I Edit Faster" --thumb "3X SPEED"',
+    example: 'title.py --title "How I Edit Faster" --thumb "3X SPEED" --json',
   },
   {
     id: 'yt-retention',

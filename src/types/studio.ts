@@ -524,6 +524,32 @@ export interface TitleCriterionScore {
   note: string;
 }
 
+export interface TitleLintIssue {
+  key: string;
+  message: string;
+}
+
+export interface TitleCandidateLint {
+  score: number;
+  chars: number;
+  issues: TitleLintIssue[];
+  good: string[];
+}
+
+export interface TitleLintResult extends TitleCandidateLint {
+  title: string;
+}
+
+export interface TitleLintSummary extends TitleCandidateLint {
+  ranked: TitleLintResult[];
+}
+
+export interface TitleToolkitLintMeta {
+  available: boolean;
+  reason?: string;
+  ranked: TitleLintResult[];
+}
+
 export interface TitleCandidateAnalysis {
   title: string;
   overallScore: number;
@@ -532,6 +558,7 @@ export interface TitleCandidateAnalysis {
   strengths: string[];
   weaknesses: string[];
   suggestedImprovements: string[];
+  lint?: TitleCandidateLint;
 }
 
 export interface TitleAnalysisResult {
@@ -539,6 +566,7 @@ export interface TitleAnalysisResult {
   recommendedTitle: string;
   alternativeTitles: string[];
   disclaimer: string;
+  toolkitLint?: TitleToolkitLintMeta;
 }
 
 export interface ThumbnailCriterion {
