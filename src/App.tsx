@@ -553,7 +553,7 @@ export default function App() {
           <ApplicationSettingsView locale={locale} onSettingsSaved={handleSettingsSaved} />
         );
       case 'toolkit':
-        return <ToolkitView locale={locale} />;
+        return <ToolkitView locale={locale} onNavigate={handleNavigate} />;
       default:
         return (
           <PlannedModuleView

@@ -39,11 +39,26 @@ Only the six tools defined statically in `server/toolkit/toolkit.registry.ts` ca
 All routes are mounted behind `requireAuth` at `/api/v1/toolkit`:
 
 - `GET /api/v1/toolkit/tools` — returns `{ available, tools }` from the static registry.
-- `GET /api/v1/toolkit/skills` — lists the 11 `SKILL.md` skills (`id`, `name`, `description`, `hasTool`, `toolId`). Returns `503 TOOLKIT_NOT_INSTALLED` when the toolkit directory is absent.
-- `GET /api/v1/toolkit/skills/:id` — returns `{ skill }` including full verbatim `SKILL.md` body. Rejects malformed IDs with `400`, missing skills with `404`, and missing toolkit installs with `503`.
+- `GET /api/v1/toolkit/skills` — lists the 11 `SKILL.md` skills (`id`, `name`, `description`, `hasTool`, `toolId`, `runnable`). Returns `503 TOOLKIT_NOT_INSTALLED` when the toolkit directory is absent.
+- `GET /api/v1/toolkit/skills/:id` — returns `{ skill }` including full verbatim `SKILL.md` body and `runnable`. Rejects malformed IDs with `400`, missing skills with `404`, and missing toolkit installs with `503`.
+- `POST /api/v1/toolkit/skills/:id/run` — runs one of the five prompt-only skills (`yt-audit`, `yt-comment`, `yt-plan`, `yt-seo`, `yt-shorts`) through the workspace AI orchestrator with `systemInstruction` set to the skill's frontmatter-stripped `SKILL.md` body and `prompt` set to the user input. Accepts `{ input, providerId?, model?, locale? }` (input must be non-empty and ≤ 20,000 characters), returns `{ skillId, text, providerId, model, latencyMs }`, and maps missing/disabled provider configuration (`AiConfigurationError`) to HTTP `422` (`AI_PROVIDER_NOT_CONFIGURED`) directing the user to AI Provider Settings.
 - `POST /api/v1/toolkit/run` — validates `{ toolId, text?, filename?, flags? }` (scoped 3 MB JSON body limit; 2 MB max input content), executes the whitelisted script, logs metadata-only audit event `toolkit.tool_executed`, and returns `{ exitCode, stdout, stderr, timedOut, json }`.
 
 Existing endpoints (including `/api/v1/system/overview`) and database migrations remain unchanged.
+
+### Five Runnable Prompt-Only Skills
+
+| Skill ID | Mapped `AiTaskType` | Backing |
+| --- | --- | --- |
+| `yt-audit` | `content_ideation` | Prompt-only (`runnable: true`) |
+| `yt-comment` | `comment_intelligence` | Prompt-only (`runnable: true`) |
+| `yt-plan` | `content_ideation` | Prompt-only (`runnable: true`) |
+| `yt-seo` | `seo_optimization` | Prompt-only (`runnable: true`) |
+| `yt-shorts` | `shorts_discovery` | Prompt-only (`runnable: true`) |
+
+**AI Provider requirement:** Running prompt-only skills requires at least one implemented AI provider configured via server environment variables and enabled for the workspace in **AI Provider Settings**. Because `aiOrchestrator.executeRoutedPrompt` hardcodes a generic system instruction and cannot accept a custom prompt body without modifying its contract, `server/toolkit/toolkit.skill-runner.ts` delegates directly to `aiOrchestrator.executeStructuredTask` (the exact underlying method `executeRoutedPrompt` calls) with `responseFormat: 'text'`, preserving workspace routing, fallback, and `AiUsageLog` accounting without modifying existing behavior.
+
+The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retention`, `yt-script`, `yt-viral`) have `runnable: false` and link directly to their Python tool cards in the UI.
 
 ## 5. Security Controls
 
@@ -53,7 +68,7 @@ Existing endpoints (including `/api/v1/system/overview`) and database migrations
 - **Ephemeral temp files:** Uploaded/pasted text is written to `os.tmpdir()/nds-yt-<uuid><ext>` with mode `0o600` using a fixed extension from `acceptedExtensions`, and unconditionally unlinked in `finally`.
 - **Resource limits:** 60-second hard timeout (`SIGKILL`) and 1 MB caps on both `stdout` and `stderr`.
 - **Read-only vendored code:** `/opt/yt-skill` is owned by `root` and read-only to `USER nds`.
-- **Audit hygiene:** Every `/run` call records `toolId`, `exitCode`, `timedOut`, and `durationMs` via `auditRepository.append`. User input text and file contents are **never** logged.
+- **Audit hygiene:** Every `/run` call records `toolId`, `exitCode`, `timedOut`, and `durationMs` via `auditRepository.append`. Every `/skills/:id/run` call records `skillId`, `providerId`, `model`, `inputChars`, `outputChars`, and `latencyMs`. User input text, file contents, prompt bodies, and AI completions are **never** logged.
 
 ## 6. How to Bump the Pinned Commit
 
@@ -63,7 +78,6 @@ Existing endpoints (including `/api/v1/system/overview`) and database migrations
 
 ## 7. Deliberately Not Done Yet
 
-- **No "Run with AI" button in the Skills panel:** The repository has no generic AI completion endpoint that accepts an arbitrary skill prompt as a system instruction plus user input (`POST /api/v1/ai/verify-prompt` in `server/app.ts` is strictly capped at 2,000 characters and exposes no system-instruction slot). The Skills panel displays each `SKILL.md` verbatim with a Copy button only.
-- **Existing modules unchanged:** Core modules (`chapters-generator`, `script-writer`, `title-thumbnail`, `audience-retention`, etc.) continue to use their existing services rather than routing through `/api/v1/toolkit/run`.
+- **Existing modules unchanged:** Core modules (`chapters-generator`, `script-writer`, `title-thumbnail`, `audience-retention`, etc.) continue to use their existing services rather than routing through `/api/v1/toolkit/run` or `/api/v1/toolkit/skills/:id/run`.
 - **No `--transcript` flag on `yt-retention`:** Excluded so the API never accepts caller-controlled filesystem paths.
-- **No YouTube API calls or external publishing:** Everything executes locally on user-supplied inputs.
+- **No YouTube API calls or external publishing:** Everything executes locally on user-supplied inputs (or through the workspace's configured AI provider for prompt-only skills).

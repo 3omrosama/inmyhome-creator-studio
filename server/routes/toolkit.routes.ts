@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
 import express, { Router, type RequestHandler, type Response } from 'express';
+import { AiConfigurationError, AiGatewayError } from '../ai/errors.ts';
 import { getClientIp, type AuthenticatedRequest } from '../auth.ts';
 import { auditRepository, type AuditRepository } from '../repositories/audit.repository.ts';
+import type { AiProviderId, Locale } from '../types.ts';
 import { getToolkitRoot, toolkitAvailable } from '../toolkit/toolkit.paths.ts';
 import { TOOLKIT_TOOLS, validateToolkitRunRequest } from '../toolkit/toolkit.registry.ts';
 import { runToolkitTool } from '../toolkit/toolkit.runner.ts';
+import {
+  MAX_SKILL_INPUT_CHARS,
+  runSkill,
+  ToolkitSkillRunnerError,
+  VALID_AI_PROVIDER_IDS,
+  type ToolkitSkillOrchestratorLike,
+} from '../toolkit/toolkit.skill-runner.ts';
 import {
   getToolkitSkill,
   listToolkitSkills,
@@ -14,9 +23,11 @@ import {
 export interface ToolkitRouterDeps {
   requireAuth: RequestHandler;
   auditRepo?: AuditRepository;
+  orchestrator?: ToolkitSkillOrchestratorLike;
   root?: string;
   isAvailable?: (root?: string) => boolean;
   runner?: typeof runToolkitTool;
+  skillRunner?: typeof runSkill;
 }
 
 function sendOk(res: Response, data: unknown, status = 200) {
@@ -50,6 +61,7 @@ export function createToolkitRouter(deps: ToolkitRouterDeps): Router {
   const auditRepo = deps.auditRepo ?? auditRepository;
   const checkAvailable = deps.isAvailable ?? toolkitAvailable;
   const runner = deps.runner ?? runToolkitTool;
+  const executeSkill = deps.skillRunner ?? runSkill;
 
   router.get('/tools', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     const root = deps.root ?? getToolkitRoot();
@@ -100,6 +112,153 @@ export function createToolkitRouter(deps: ToolkitRouterDeps): Router {
       sendError(res, 500, 'TOOLKIT_SKILL_ERROR', 'Failed to read toolkit skill.');
     }
   });
+
+  router.post(
+    '/skills/:id/run',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const root = deps.root ?? getToolkitRoot();
+      const skillId = req.params.id?.trim() ?? '';
+      if (!/^yt-[a-z0-9-]+$/i.test(skillId)) {
+        sendError(res, 400, 'INVALID_SKILL_ID', 'Invalid skill identifier.');
+        return;
+      }
+
+      const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {}) as Record<string, unknown>;
+
+      if (typeof body.input !== 'string' || body.input.trim().length === 0) {
+        sendError(res, 400, 'INVALID_INPUT', 'Input text must be a non-empty string.');
+        return;
+      }
+      const trimmedInput = body.input.trim();
+      if (trimmedInput.length > MAX_SKILL_INPUT_CHARS) {
+        sendError(
+          res,
+          400,
+          'INPUT_TOO_LARGE',
+          `Input text exceeds the ${MAX_SKILL_INPUT_CHARS.toLocaleString()} character limit.`,
+        );
+        return;
+      }
+
+      let providerId: AiProviderId | undefined;
+      if (body.providerId !== undefined && body.providerId !== null && body.providerId !== '') {
+        if (typeof body.providerId !== 'string') {
+          sendError(res, 400, 'INVALID_PROVIDER', 'providerId must be a string.');
+          return;
+        }
+        const candidate = body.providerId.trim();
+        if (!VALID_AI_PROVIDER_IDS.includes(candidate as AiProviderId)) {
+          sendError(res, 400, 'INVALID_PROVIDER', 'Unsupported AI provider identifier.');
+          return;
+        }
+        providerId = candidate as AiProviderId;
+      }
+
+      let model: string | undefined;
+      if (body.model !== undefined && body.model !== null && body.model !== '') {
+        if (typeof body.model !== 'string') {
+          sendError(res, 400, 'INVALID_MODEL', 'model must be a string.');
+          return;
+        }
+        model = body.model.trim() || undefined;
+      }
+
+      const locale: Locale = body.locale === 'ar' ? 'ar' : 'en';
+      const session = req.session!;
+
+      try {
+        const result = await executeSkill(
+          {
+            skillId,
+            input: trimmedInput,
+            workspaceId: session.workspaceId,
+            locale,
+            providerId,
+            model,
+          },
+          {
+            root,
+            orchestrator: deps.orchestrator,
+          },
+        );
+
+        // Never log prompt text, user input, or AI completion in audit logs.
+        await auditRepo.append({
+          workspaceId: session.workspaceId,
+          actorUserId: session.sub,
+          actorEmail: session.email,
+          action: 'toolkit.skill_executed',
+          resourceType: 'toolkit_skill',
+          resourceId: result.skillId,
+          ipAddress: getClientIp(req),
+          outcome: 'success',
+          details: {
+            skillId: result.skillId,
+            providerId: result.providerId,
+            model: result.model,
+            inputChars: trimmedInput.length,
+            outputChars: result.text.length,
+            latencyMs: result.latencyMs,
+          },
+        });
+
+        sendOk(res, result);
+      } catch (error) {
+        const errorCode =
+          error instanceof ToolkitSkillRunnerError ||
+          error instanceof ToolkitMissingError ||
+          error instanceof AiGatewayError
+            ? error.code
+            : 'TOOLKIT_SKILL_EXECUTION_ERROR';
+
+        await auditRepo
+          .append({
+            workspaceId: session.workspaceId,
+            actorUserId: session.sub,
+            actorEmail: session.email,
+            action: 'toolkit.skill_executed',
+            resourceType: 'toolkit_skill',
+            resourceId: skillId,
+            ipAddress: getClientIp(req),
+            outcome: 'error',
+            details: {
+              skillId,
+              providerId: providerId ?? null,
+              model: model ?? null,
+              inputChars: trimmedInput.length,
+              outputChars: 0,
+              errorCode,
+            },
+          })
+          .catch(() => {});
+
+        if (error instanceof ToolkitSkillRunnerError) {
+          sendError(res, error.httpStatus, error.code, error.message);
+          return;
+        }
+        if (error instanceof ToolkitMissingError) {
+          sendError(res, error.httpStatus, error.code, error.message);
+          return;
+        }
+        if (error instanceof AiConfigurationError) {
+          const msg = error.message.toLowerCase().includes('ai provider settings')
+            ? error.message
+            : `${error.message} Configure and enable a provider in AI Provider Settings.`;
+          sendError(res, 422, error.code, msg);
+          return;
+        }
+        if (error instanceof AiGatewayError) {
+          sendError(res, error.status, error.code, error.message);
+          return;
+        }
+        console.error('[Toolkit API Error]', error instanceof Error ? error.name : 'UnknownError');
+        sendError(res, 500, 'TOOLKIT_SKILL_EXECUTION_ERROR', 'Failed to run toolkit skill.');
+      }
+    },
+  );
 
   router.post(
     '/run',

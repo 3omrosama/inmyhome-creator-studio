@@ -999,6 +999,23 @@ export interface TranslationDictionary {
     promptDisplayNote: string;
     skillsLoadError: string;
     skillDetailError: string;
+    runnableBadge: string;
+    runWithAiTitle: string;
+    runWithAiInputLabel: string;
+    runWithAiPlaceholder: string;
+    runWithAiBtn: string;
+    runningWithAiBtn: string;
+    runWithAiResultTitle: string;
+    runWithAiProviderLabel: string;
+    runWithAiModelLabel: string;
+    runWithAiLatencyLabel: string;
+    runWithAiNoProviderTitle: string;
+    runWithAiNoProviderBody: string;
+    openAiSettingsLink: string;
+    runWithAiToolBackedNote: string;
+    goToToolCardBtn: string;
+    runWithAiFailed: string;
+    charsLabel: string;
     toolLabels: Record<string, { label: string; description: string; inputLabel: string; inputHint: string }>;
     flagLabels: Record<string, string>;
   };
@@ -2205,6 +2222,23 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       promptDisplayNote: 'Displayed verbatim from the vendored SKILL.md file for copying into your preferred workflow.',
       skillsLoadError: 'Unable to load skills from the toolkit directory.',
       skillDetailError: 'Unable to load the selected SKILL.md prompt.',
+      runnableBadge: 'Runnable with AI',
+      runWithAiTitle: 'Run Skill with AI',
+      runWithAiInputLabel: 'Your input',
+      runWithAiPlaceholder: 'Describe your channel, paste comments, draft topic, or video details...',
+      runWithAiBtn: 'Run with AI',
+      runningWithAiBtn: 'Running...',
+      runWithAiResultTitle: 'AI Reply',
+      runWithAiProviderLabel: 'Provider',
+      runWithAiModelLabel: 'Model',
+      runWithAiLatencyLabel: 'Latency',
+      runWithAiNoProviderTitle: 'No AI provider configured',
+      runWithAiNoProviderBody: 'Configure and enable at least one AI provider in AI Provider Settings to run prompt-only skills.',
+      openAiSettingsLink: 'Open AI Provider Settings',
+      runWithAiToolBackedNote: 'This skill is backed by a local Python script. Run it directly from its tool card above.',
+      goToToolCardBtn: 'Go to Tool Card',
+      runWithAiFailed: 'Failed to run skill with AI.',
+      charsLabel: 'chars',
       toolLabels: {
         'yt-chapters': {
           label: 'Chapters Generator',
@@ -3455,6 +3489,23 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       promptDisplayNote: 'يُعرض النص حرفياً من ملف SKILL.md المدمج لنسخه واستخدامه مباشرة.',
       skillsLoadError: 'تعذّر تحميل المهارات من مجلد الحزمة.',
       skillDetailError: 'تعذّر تحميل ملف SKILL.md للمهارة المحددة.',
+      runnableBadge: 'قابلة للتشغيل بالذكاء الاصطناعي',
+      runWithAiTitle: 'تشغيل المهارة بالذكاء الاصطناعي',
+      runWithAiInputLabel: 'المدخلات',
+      runWithAiPlaceholder: 'صِف قناتك، أو الصق التعليقات، أو موضوع الفيديو وتفاصيله...',
+      runWithAiBtn: 'تشغيل بالذكاء الاصطناعي',
+      runningWithAiBtn: 'جارٍ التشغيل...',
+      runWithAiResultTitle: 'رد الذكاء الاصطناعي',
+      runWithAiProviderLabel: 'المزود',
+      runWithAiModelLabel: 'النموذج',
+      runWithAiLatencyLabel: 'الزمن',
+      runWithAiNoProviderTitle: 'لا يوجد مزود ذكاء اصطناعي مُعدّ',
+      runWithAiNoProviderBody: 'يرجى إعداد وتفعيل مزود ذكاء اصطناعي واحد على الأقل في إعدادات مزودي الذكاء الاصطناعي لتشغيل المهارات النصية.',
+      openAiSettingsLink: 'فتح إعدادات مزودي الذكاء الاصطناعي',
+      runWithAiToolBackedNote: 'هذه المهارة مرتبطة بأداة Python محلية. يمكنك تشغيلها مباشرة من بطاقة الأداة أعلاه.',
+      goToToolCardBtn: 'الانتقال إلى بطاقة الأداة',
+      runWithAiFailed: 'تعذّر تشغيل المهارة بالذكاء الاصطناعي.',
+      charsLabel: 'حرف',
       toolLabels: {
         'yt-chapters': {
           label: 'مولّد الفصول الزمنية',

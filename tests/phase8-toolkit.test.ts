@@ -6,6 +6,7 @@ import type { ChildProcess, spawn } from 'node:child_process';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiApp } from '../server/app.ts';
+import { AiConfigurationError } from '../server/ai/errors.ts';
 import { resetLocalRateLimitBuckets } from '../server/redis/client.ts';
 import {
   EXPECTED_TOOLKIT_SCRIPTS,
@@ -18,6 +19,13 @@ import {
   validateToolkitRunRequest,
 } from '../server/toolkit/toolkit.registry.ts';
 import { runToolkitTool } from '../server/toolkit/toolkit.runner.ts';
+import {
+  loadSkillPrompt,
+  MAX_SKILL_INPUT_CHARS,
+  PROMPT_ONLY_SKILLS,
+  runSkill,
+  ToolkitSkillRunnerError,
+} from '../server/toolkit/toolkit.skill-runner.ts';
 import {
   clearToolkitSkillsCache,
   getToolkitSkill,
@@ -413,10 +421,12 @@ describe('Phase 8 — Toolkit Bridge', () => {
       expect(list.find((s) => s.id === 'yt-audit')).toMatchObject({
         hasTool: false,
         toolId: null,
+        runnable: true,
       });
       expect(list.find((s) => s.id === 'yt-chapters')).toMatchObject({
         hasTool: true,
         toolId: 'yt-chapters',
+        runnable: false,
         description: 'Generates clean YouTube chapter timestamps.',
       });
 
@@ -563,6 +573,240 @@ describe('Phase 8 — Toolkit Bridge', () => {
     });
   });
 
+  describe('Skill Runner (Part 3 — Prompt-Only Skills)', () => {
+    it('defines exactly the 5 prompt-only runnable skills', () => {
+      expect([...PROMPT_ONLY_SKILLS]).toEqual([
+        'yt-audit',
+        'yt-comment',
+        'yt-plan',
+        'yt-seo',
+        'yt-shorts',
+      ]);
+    });
+
+    it('loads real SKILL.md body with YAML frontmatter stripped and rejects unknown IDs', async () => {
+      const root = await createTempToolkitFixture();
+      tempDirs.push(root);
+
+      const prompt = await loadSkillPrompt('yt-audit', root);
+      expect(prompt).toBe('# YouTube Audit\n\nAudit instructions.');
+      expect(prompt).not.toContain('---');
+      expect(prompt).not.toContain('description:');
+
+      await expect(loadSkillPrompt('yt-does-not-exist', root)).rejects.toMatchObject({
+        code: 'SKILL_NOT_FOUND',
+      });
+      await expect(loadSkillPrompt('../etc/passwd', root)).rejects.toMatchObject({
+        code: 'INVALID_SKILL_ID',
+      });
+    });
+
+    it('builds system & user messages from stripped SKILL.md and returns mocked orchestrator result unchanged', async () => {
+      const root = await createTempToolkitFixture();
+      tempDirs.push(root);
+
+      const executeStructuredTask = vi.fn(async () => ({
+        response: {
+          providerId: 'gemini' as const,
+          model: 'gemini-2.5-flash',
+          text: 'Exact AI audit response',
+          usage: { inputTokens: 42, outputTokens: 18, totalTokens: 60 },
+          latencyMs: 321,
+          finishReason: 'stop' as const,
+        },
+      }));
+
+      const result = await runSkill(
+        {
+          skillId: 'yt-audit',
+          input: '  Review my tech tutorial channel  ',
+          workspaceId: 'ws_1',
+          locale: 'en',
+          providerId: 'gemini',
+          model: 'gemini-2.5-flash',
+        },
+        {
+          root,
+          orchestrator: { executeStructuredTask },
+        },
+      );
+
+      expect(executeStructuredTask).toHaveBeenCalledTimes(1);
+      expect(executeStructuredTask).toHaveBeenCalledWith({
+        workspaceId: 'ws_1',
+        taskType: 'content_ideation',
+        systemInstruction: '# YouTube Audit\n\nAudit instructions.',
+        prompt: 'Review my tech tutorial channel',
+        locale: 'en',
+        responseFormat: 'text',
+        overrideProviderId: 'gemini',
+        overrideModel: 'gemini-2.5-flash',
+      });
+
+      expect(result).toEqual({
+        skillId: 'yt-audit',
+        text: 'Exact AI audit response',
+        providerId: 'gemini',
+        model: 'gemini-2.5-flash',
+        latencyMs: 321,
+      });
+    });
+
+    it('rejects unknown skills, tool-backed skills, empty input, and oversized input', async () => {
+      const root = await createTempToolkitFixture();
+      tempDirs.push(root);
+      const executeStructuredTask = vi.fn();
+
+      await expect(
+        runSkill(
+          { skillId: 'yt-unknown', input: 'hello', workspaceId: 'ws_1' },
+          { root, orchestrator: { executeStructuredTask } },
+        ),
+      ).rejects.toMatchObject({ code: 'SKILL_NOT_FOUND' });
+
+      await expect(
+        runSkill(
+          { skillId: 'yt-chapters', input: 'hello', workspaceId: 'ws_1' },
+          { root, orchestrator: { executeStructuredTask } },
+        ),
+      ).rejects.toBeInstanceOf(ToolkitSkillRunnerError);
+
+      await expect(
+        runSkill(
+          { skillId: 'yt-audit', input: '   ', workspaceId: 'ws_1' },
+          { root, orchestrator: { executeStructuredTask } },
+        ),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+      await expect(
+        runSkill(
+          { skillId: 'yt-audit', input: 'a'.repeat(MAX_SKILL_INPUT_CHARS + 1), workspaceId: 'ws_1' },
+          { root, orchestrator: { executeStructuredTask } },
+        ),
+      ).rejects.toMatchObject({ code: 'INPUT_TOO_LARGE' });
+
+      expect(executeStructuredTask).not.toHaveBeenCalled();
+    });
+
+    it('POST /api/v1/toolkit/skills/:id/run validates auth, inputs, maps AiConfigurationError to 422, and logs metadata-only audit entries', async () => {
+      const root = await createTempToolkitFixture();
+      tempDirs.push(root);
+
+      const core = createInMemoryCoreAuthHarness('ws_toolkit_ai');
+      const secretPrompt = 'SECRET_USER_INPUT_NEVER_AUDIT_123';
+      const secretReply = 'SECRET_AI_COMPLETION_NEVER_AUDIT_456';
+
+      const orchestratorMock = {
+        executeStructuredTask: vi.fn(async () => ({
+          response: {
+            providerId: 'openai' as const,
+            model: 'gpt-4o-mini',
+            text: secretReply,
+            usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+            latencyMs: 185,
+            finishReason: 'stop' as const,
+          },
+        })),
+      };
+
+      const app = createApiApp({
+        authRepo: core.authRepo,
+        workspaceRepo: core.workspaceRepo,
+        auditRepo: core.auditRepo,
+        toolkitDeps: {
+          root,
+          orchestrator: orchestratorMock,
+        },
+      });
+
+      // Unauthenticated -> 401
+      expect(
+        (await request(app).post('/api/v1/toolkit/skills/yt-audit/run').send({ input: 'hi' }))
+          .status,
+      ).toBe(401);
+
+      const token = await bootstrapOwner(app);
+
+      // Validation errors -> 400
+      expect(
+        (
+          await request(app)
+            .post('/api/v1/toolkit/skills/yt-audit/run')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ input: '   ' })
+        ).status,
+      ).toBe(400);
+
+      expect(
+        (
+          await request(app)
+            .post('/api/v1/toolkit/skills/yt-audit/run')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ input: 'ok', providerId: 123 })
+        ).status,
+      ).toBe(400);
+
+      expect(
+        (
+          await request(app)
+            .post('/api/v1/toolkit/skills/yt-audit/run')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ input: 'ok', model: ['bad'] })
+        ).status,
+      ).toBe(400);
+
+      expect(
+        (
+          await request(app)
+            .post('/api/v1/toolkit/skills/yt-chapters/run')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ input: 'ok' })
+        ).status,
+      ).toBe(400);
+
+      // Successful run -> 200 + metadata-only audit entry
+      const okRes = await request(app)
+        .post('/api/v1/toolkit/skills/yt-audit/run')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ input: secretPrompt, providerId: 'openai', model: 'gpt-4o-mini' });
+
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.data).toEqual({
+        skillId: 'yt-audit',
+        text: secretReply,
+        providerId: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: 185,
+      });
+
+      const auditEntry = core.auditLogs.find((e) => e.action === 'toolkit.skill_executed');
+      expect(auditEntry).toBeDefined();
+      expect(auditEntry?.details).toMatchObject({
+        skillId: 'yt-audit',
+        providerId: 'openai',
+        model: 'gpt-4o-mini',
+        inputChars: secretPrompt.length,
+        outputChars: secretReply.length,
+        latencyMs: 185,
+      });
+      const serialized = JSON.stringify(auditEntry);
+      expect(serialized).not.toContain(secretPrompt);
+      expect(serialized).not.toContain(secretReply);
+
+      // Missing provider configuration -> clear 4xx (422) pointing to AI Provider Settings
+      orchestratorMock.executeStructuredTask.mockRejectedValueOnce(
+        new AiConfigurationError('No enabled AI provider found for workspace.'),
+      );
+      const uncfgRes = await request(app)
+        .post('/api/v1/toolkit/skills/yt-audit/run')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ input: 'Check positioning' });
+      expect(uncfgRes.status).toBe(422);
+      expect(uncfgRes.body.error.code).toBe('AI_PROVIDER_NOT_CONFIGURED');
+      expect(uncfgRes.body.error.message.toLowerCase()).toContain('ai provider settings');
+    });
+  });
+
   describe('Frontend Module, Routing & Bilingual Translations', () => {
     it('registers toolkit module at /toolkit with EN and AR labels', () => {
       const mod = MODULE_REGISTRY.find((m) => m.id === 'toolkit');
@@ -578,6 +822,9 @@ describe('Phase 8 — Toolkit Bridge', () => {
         expect(TRANSLATIONS[locale].toolkit.heading).toBeTruthy();
         expect(TRANSLATIONS[locale].toolkit.notInstalledTitle).toBeTruthy();
         expect(TRANSLATIONS[locale].toolkit.copyPrompt).toBeTruthy();
+        expect(TRANSLATIONS[locale].toolkit.runWithAiBtn).toBeTruthy();
+        expect(TRANSLATIONS[locale].toolkit.runWithAiNoProviderTitle).toBeTruthy();
+        expect(TRANSLATIONS[locale].toolkit.goToToolCardBtn).toBeTruthy();
       }
     });
   });

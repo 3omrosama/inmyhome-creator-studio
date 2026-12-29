@@ -13,12 +13,21 @@ export class ToolkitMissingError extends Error {
   }
 }
 
+const RUNNABLE_SKILL_IDS = new Set<string>([
+  'yt-audit',
+  'yt-comment',
+  'yt-plan',
+  'yt-seo',
+  'yt-shorts',
+]);
+
 export interface ToolkitSkillSummary {
   id: string;
   name: string;
   description: string;
   hasTool: boolean;
   toolId: string | null;
+  runnable: boolean;
 }
 
 export interface ToolkitSkillDetail extends ToolkitSkillSummary {
@@ -138,6 +147,7 @@ async function loadSkillsForRoot(root: string): Promise<ToolkitSkillDetail[]> {
       description: parsed.description,
       hasTool: Boolean(tool),
       toolId: tool?.id ?? null,
+      runnable: !tool && RUNNABLE_SKILL_IDS.has(dirName),
       body: parsed.body,
     });
   }

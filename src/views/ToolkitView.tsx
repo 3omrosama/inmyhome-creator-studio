@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   BookOpen,
   Check,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  Sparkles,
   Terminal,
   Upload,
   X,
@@ -16,7 +18,7 @@ import {
 } from 'lucide-react';
 import { TRANSLATIONS } from '../i18n/translations';
 import { ApiError, apiRequest } from '../lib/api';
-import type { Locale } from '../types/studio';
+import type { AiProviderInfo, Locale, ModuleId } from '../types/studio';
 
 type ToolkitFlagType = 'boolean' | 'integer' | 'number' | 'string';
 
@@ -67,10 +69,26 @@ interface ToolkitSkillSummary {
   description: string;
   hasTool: boolean;
   toolId: string | null;
+  runnable: boolean;
 }
 
 interface ToolkitSkillDetail extends ToolkitSkillSummary {
   body: string;
+}
+
+interface SkillRunResult {
+  skillId: string;
+  text: string;
+  providerId: string;
+  model: string;
+  latencyMs: number;
+}
+
+interface SkillRunState {
+  input: string;
+  running: boolean;
+  error: string | null;
+  result: SkillRunResult | null;
 }
 
 interface ToolRunState {
@@ -83,6 +101,7 @@ interface ToolRunState {
 }
 
 const MAX_CLIENT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_SKILL_INPUT_CHARS = 20_000;
 
 function buildInitialFlagState(tool: ToolkitToolDefinition): Record<string, string | boolean> {
   const initial: Record<string, string | boolean> = {};
@@ -122,7 +141,13 @@ function serializeFlags(
   return payload;
 }
 
-export function ToolkitView({ locale }: { locale: Locale }) {
+export function ToolkitView({
+  locale,
+  onNavigate,
+}: {
+  locale: Locale;
+  onNavigate?: (moduleId: ModuleId) => void;
+}) {
   const t = TRANSLATIONS[locale].toolkit;
 
   const [available, setAvailable] = useState<boolean>(true);
@@ -130,6 +155,7 @@ export function ToolkitView({ locale }: { locale: Locale }) {
   const [toolStates, setToolStates] = useState<Record<string, ToolRunState>>({});
   const [loadingTools, setLoadingTools] = useState(true);
   const [toolsError, setToolsError] = useState<string | null>(null);
+  const [highlightedToolId, setHighlightedToolId] = useState<string | null>(null);
 
   const [skills, setSkills] = useState<ToolkitSkillSummary[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
@@ -141,6 +167,10 @@ export function ToolkitView({ locale }: { locale: Locale }) {
   const [loadingSkillDetail, setLoadingSkillDetail] = useState(false);
   const [skillDetailError, setSkillDetailError] = useState<string | null>(null);
   const [copiedSkillId, setCopiedSkillId] = useState<string | null>(null);
+
+  const [hasConfiguredProvider, setHasConfiguredProvider] = useState<boolean>(true);
+  const [loadingProviders, setLoadingProviders] = useState<boolean>(true);
+  const [skillRunStates, setSkillRunStates] = useState<Record<string, SkillRunState>>({});
 
   const loadTools = useCallback(async () => {
     setLoadingTools(true);
@@ -195,10 +225,27 @@ export function ToolkitView({ locale }: { locale: Locale }) {
     }
   }, [t.skillsLoadError]);
 
+  const loadProviderAvailability = useCallback(async () => {
+    setLoadingProviders(true);
+    try {
+      const data = await apiRequest<{ providers: AiProviderInfo[] }>('/api/v1/ai/providers');
+      const ready = data.providers.some(
+        (p) => p.implementationStatus === 'implemented' && p.configuredInEnv && p.enabled,
+      );
+      setHasConfiguredProvider(ready);
+    } catch {
+      // If provider lookup fails, let server-side validation report the exact error on submit.
+      setHasConfiguredProvider(true);
+    } finally {
+      setLoadingProviders(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadTools();
     void loadSkills();
-  }, [loadTools, loadSkills]);
+    void loadProviderAvailability();
+  }, [loadTools, loadSkills, loadProviderAvailability]);
 
   useEffect(() => {
     if (!selectedSkillId || skillsMissing) {
@@ -324,9 +371,77 @@ export function ToolkitView({ locale }: { locale: Locale }) {
     }
   };
 
+  const updateSkillRunState = (
+    skillId: string,
+    updater: (prev: SkillRunState) => SkillRunState,
+  ) => {
+    setSkillRunStates((prev) => {
+      const current = prev[skillId] ?? {
+        input: '',
+        running: false,
+        error: null,
+        result: null,
+      };
+      return { ...prev, [skillId]: updater(current) };
+    });
+  };
+
+  const handleRunSkill = async (skill: ToolkitSkillDetail) => {
+    const current = skillRunStates[skill.id] ?? {
+      input: '',
+      running: false,
+      error: null,
+      result: null,
+    };
+    const trimmed = current.input.trim();
+    if (!trimmed || current.running || !hasConfiguredProvider) return;
+
+    updateSkillRunState(skill.id, (prev) => ({
+      ...prev,
+      running: true,
+      error: null,
+      result: null,
+    }));
+
+    try {
+      const result = await apiRequest<SkillRunResult>(
+        `/api/v1/toolkit/skills/${encodeURIComponent(skill.id)}/run`,
+        {
+          method: 'POST',
+          body: { input: trimmed, locale },
+        },
+      );
+      updateSkillRunState(skill.id, (prev) => ({
+        ...prev,
+        running: false,
+        error: null,
+        result,
+      }));
+    } catch (err) {
+      updateSkillRunState(skill.id, (prev) => ({
+        ...prev,
+        running: false,
+        error: err instanceof Error ? err.message : t.runWithAiFailed,
+        result: null,
+      }));
+    }
+  };
+
+  const handleJumpToTool = (toolId: string) => {
+    setHighlightedToolId(toolId);
+    const el = document.getElementById(`tool-${toolId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    window.setTimeout(() => {
+      setHighlightedToolId((prev) => (prev === toolId ? null : prev));
+    }, 2000);
+  };
+
   const handleRefreshAll = () => {
     void loadTools();
     void loadSkills();
+    void loadProviderAvailability();
   };
 
   return (
@@ -410,7 +525,12 @@ export function ToolkitView({ locale }: { locale: Locale }) {
               return (
                 <div
                   key={tool.id}
-                  className="flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4"
+                  id={`tool-${tool.id}`}
+                  className={`flex flex-col rounded-xl border bg-white dark:bg-[#111827] p-5 space-y-4 transition-colors ${
+                    highlightedToolId === tool.id
+                      ? 'border-[#2563EB] ring-2 ring-[#2563EB]/30'
+                      : 'border-slate-200 dark:border-slate-800'
+                  }`}
                 >
                   {/* Card Header */}
                   <div className="space-y-1">
@@ -746,13 +866,19 @@ export function ToolkitView({ locale }: { locale: Locale }) {
                         {skill.name}
                       </span>
                       <span
-                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0 ${
                           skill.hasTool
                             ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            : skill.runnable
+                              ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                         }`}
                       >
-                        {skill.hasTool ? t.hasToolBadge : t.promptOnlyBadge}
+                        {skill.hasTool
+                          ? t.hasToolBadge
+                          : skill.runnable
+                            ? t.runnableBadge
+                            : t.promptOnlyBadge}
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-2">
@@ -776,43 +902,185 @@ export function ToolkitView({ locale }: { locale: Locale }) {
                 <div className="flex-1 flex items-center justify-center p-6 text-sm text-slate-500 dark:text-slate-400">
                   {t.skillDetailPlaceholder}
                 </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-start justify-between gap-3 p-5 border-b border-slate-200 dark:border-slate-800">
-                    <div className="space-y-1">
-                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100" dir="ltr">
-                        {selectedSkill.name}
-                      </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
-                        {selectedSkill.description}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {t.promptDisplayNote}
-                      </p>
+              ) : (() => {
+                const runState: SkillRunState = skillRunStates[selectedSkill.id] ?? {
+                  input: '',
+                  running: false,
+                  error: null,
+                  result: null,
+                };
+                const canRun =
+                  selectedSkill.runnable &&
+                  !loadingProviders &&
+                  hasConfiguredProvider &&
+                  runState.input.trim().length > 0 &&
+                  !runState.running;
+
+                return (
+                  <>
+                    <div className="flex flex-wrap items-start justify-between gap-3 p-5 border-b border-slate-200 dark:border-slate-800">
+                      <div className="space-y-1">
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100" dir="ltr">
+                          {selectedSkill.name}
+                        </h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          {selectedSkill.description}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {t.promptDisplayNote}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyPrompt(selectedSkill)}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
+                      >
+                        {copiedSkillId === selectedSkill.id ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>
+                          {copiedSkillId === selectedSkill.id ? t.copiedPrompt : t.copyPrompt}
+                        </span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyPrompt(selectedSkill)}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white cursor-pointer shrink-0"
+
+                    {/* Action Area: tool-backed jump link OR Run with AI panel */}
+                    {selectedSkill.hasTool && selectedSkill.toolId ? (
+                      <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-emerald-900 dark:text-emerald-200">
+                          {t.runWithAiToolBackedNote}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToTool(selectedSkill.toolId!)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
+                        >
+                          <span>{t.goToToolCardBtn}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : selectedSkill.runnable ? (
+                      <div className="p-5 border-b border-slate-200 dark:border-slate-800 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                            <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              {t.runWithAiTitle}
+                            </h4>
+                          </div>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400" dir="ltr">
+                            {runState.input.length.toLocaleString()} / {MAX_SKILL_INPUT_CHARS.toLocaleString()} {t.charsLabel}
+                          </span>
+                        </div>
+
+                        {!loadingProviders && !hasConfiguredProvider && (
+                          <div
+                            role="alert"
+                            className="flex flex-wrap items-start justify-between gap-3 p-3 rounded-lg border border-amber-300/70 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200"
+                          >
+                            <div className="flex items-start gap-2">
+                              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                              <div className="space-y-0.5">
+                                <p className="text-xs font-semibold">{t.runWithAiNoProviderTitle}</p>
+                                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                                  {t.runWithAiNoProviderBody}
+                                </p>
+                              </div>
+                            </div>
+                            {onNavigate && (
+                              <button
+                                type="button"
+                                onClick={() => onNavigate('ai-provider-settings')}
+                                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline cursor-pointer shrink-0"
+                              >
+                                {t.openAiSettingsLink}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            {t.runWithAiInputLabel}
+                          </label>
+                          <textarea
+                            rows={5}
+                            maxLength={MAX_SKILL_INPUT_CHARS}
+                            value={runState.input}
+                            placeholder={t.runWithAiPlaceholder}
+                            onChange={(e) =>
+                              updateSkillRunState(selectedSkill.id, (prev) => ({
+                                ...prev,
+                                input: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0B1120] px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-end">
+                          <button
+                            type="button"
+                            disabled={!canRun}
+                            onClick={() => void handleRunSkill(selectedSkill)}
+                            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 disabled:cursor-not-allowed text-white cursor-pointer"
+                          >
+                            {runState.running ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3.5 w-3.5" />
+                            )}
+                            <span>{runState.running ? t.runningWithAiBtn : t.runWithAiBtn}</span>
+                          </button>
+                        </div>
+
+                        {runState.error && (
+                          <div
+                            role="alert"
+                            className="flex items-start gap-2 p-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300"
+                          >
+                            <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                            <span>{runState.error}</span>
+                          </div>
+                        )}
+
+                        {runState.result && (
+                          <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                              <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                {t.runWithAiResultTitle}
+                              </span>
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400" dir="ltr">
+                                <span>
+                                  {t.runWithAiProviderLabel}: {runState.result.providerId}
+                                </span>
+                                <span>
+                                  {t.runWithAiModelLabel}: {runState.result.model}
+                                </span>
+                                <span>
+                                  {t.runWithAiLatencyLabel}: {runState.result.latencyMs}ms
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-xs leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                              {runState.result.text}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
+
+                    <pre
+                      dir="ltr"
+                      className="flex-1 max-h-[520px] overflow-auto p-5 text-xs font-mono leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap bg-slate-50/60 dark:bg-[#0B1120]/60 rounded-b-xl"
                     >
-                      {copiedSkillId === selectedSkill.id ? (
-                        <Check className="h-3.5 w-3.5" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {copiedSkillId === selectedSkill.id ? t.copiedPrompt : t.copyPrompt}
-                      </span>
-                    </button>
-                  </div>
-                  <pre
-                    dir="ltr"
-                    className="flex-1 max-h-[600px] overflow-auto p-5 text-xs font-mono leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap bg-slate-50/60 dark:bg-[#0B1120]/60 rounded-b-xl"
-                  >
-                    {selectedSkill.body}
-                  </pre>
-                </>
-              )}
+                      {selectedSkill.body}
+                    </pre>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}

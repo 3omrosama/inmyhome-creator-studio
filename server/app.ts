@@ -1060,6 +1060,7 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     createToolkitRouter({
       requireAuth,
       auditRepo: authDeps.auditRepo,
+      orchestrator,
       ...overrides.toolkitDeps,
     }),
   );
