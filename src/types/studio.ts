@@ -863,6 +863,27 @@ export interface VideoRetentionPoint {
   relativeRetentionPerformance: number | null;
 }
 
+export interface RetentionCliff {
+  from: number;
+  to: number;
+  lost: number;
+  atSeconds: number | null;
+}
+
+export interface RetentionToolkitPoint {
+  position: number;
+  watchPct: number;
+}
+
+export interface RetentionToolkitAnalysis {
+  hookLeak: number | null;
+  cliffs: RetentionCliff[];
+  slide: number | null;
+  points: RetentionToolkitPoint[];
+  durationSec?: number | null;
+  analyzedAt?: string;
+}
+
 export interface VideoRetentionReport {
   video: {
     id: string;
@@ -891,6 +912,7 @@ export interface VideoRetentionReport {
     steepestDropDeltaPct: number | null;
   };
   points: VideoRetentionPoint[];
+  toolkitAnalysis?: RetentionToolkitAnalysis | null;
   lastErrorCode: string | null;
   lastErrorMessageSafe: string | null;
 }

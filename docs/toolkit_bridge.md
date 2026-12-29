@@ -44,8 +44,9 @@ All routes are mounted behind `requireAuth` at `/api/v1/toolkit`:
 - `POST /api/v1/toolkit/skills/:id/run` — runs one of the five prompt-only skills (`yt-audit`, `yt-comment`, `yt-plan`, `yt-seo`, `yt-shorts`) through the workspace AI orchestrator with `systemInstruction` set to the skill's frontmatter-stripped `SKILL.md` body and `prompt` set to the user input. Accepts `{ input, providerId?, model?, locale? }` (input must be non-empty and ≤ 20,000 characters), returns `{ skillId, text, providerId, model, latencyMs }`, and maps missing/disabled provider configuration (`AiConfigurationError`) to HTTP `422` (`AI_PROVIDER_NOT_CONFIGURED`) directing the user to AI Provider Settings.
 - `POST /api/v1/toolkit/run` — validates `{ toolId, text?, filename?, flags? }` (scoped 3 MB JSON body limit; 2 MB max input content), executes the whitelisted script, logs metadata-only audit event `toolkit.tool_executed`, and returns `{ exitCode, stdout, stderr, timedOut, json }`.
 - `POST /api/v1/toolkit/title-lint` — runs `yt-package` (`skills/yt-package/title.py --json`) directly without requiring an AI provider. Accepts `{ title, thumb? }` or `{ titles: [], thumb? }`, returns `{ score, chars, issues: [{ key, message }], good, ranked }`, maps missing toolkit to HTTP `503 TOOLKIT_NOT_INSTALLED`, and logs metadata-only audit event `toolkit.title_linted` (never logs title/thumbnail text).
+- `POST /api/v1/analytics/retention/toolkit` — mounted under `/api/v1/analytics` behind `requireAuth` with a scoped 1.5 MB JSON body limit; runs `yt-retention` (`skills/yt-retention/retention.py <file.csv> [--duration <seconds>] --json`, no `--transcript`) on an uploaded YouTube Studio retention CSV (max 1 MB). Rejects malformed CSV, fewer than 8 points, or invalid duration with HTTP `400`, maps missing toolkit to HTTP `503 TOOLKIT_NOT_INSTALLED`, persists the analysis additively when `videoId` is supplied, and logs metadata-only audit event `analytics.retention_toolkit_analyzed`.
 
-Existing endpoints (including `/api/v1/system/overview`) and database migrations remain unchanged.
+Existing endpoints (including `/api/v1/system/overview`) and prior database migrations remain unchanged; Part 7 adds a single nullable JSON column `toolkitAnalysisJson` on `YouTubeVideoRetentionReport` (`20261229050000_phase8_retention_toolkit_json`).
 
 ### Five Runnable Prompt-Only Skills
 
@@ -84,6 +85,7 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 | Chapters Generator | `server/chapters/chapters.service.ts` (`generateChapters`) | `yt-chapters` (`skills/yt-chapters/chapters.py --target N --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED` via the existing Chapters error envelope (no fallback to legacy AI/TypeScript selection) |
 | Hook Scoring (Hook Lab) | `server/ai/content-engine.service.ts` (`evaluateHook`, `improveHook`) + `server/toolkit/toolkit.hookscore.ts` | `yt-script` (`skills/yt-script/hookscore.py`, one hook per line) via `runToolkitTool` | Additive only: never fails the request; returns hooks unchanged with `toolkitScoring: { scored: false, reason }` (no DB migration) |
 | Title & Thumbnail Lab | `server/studio/content-studio.service.ts` (`titles` task) + `server/toolkit/toolkit.title.ts` + `POST /api/v1/toolkit/title-lint` | `yt-package` (`skills/yt-package/title.py --title "<t>" [--thumb "<t>"] --json` or `titles.txt --json`) via `runToolkitTool` | In Studio `titles` task: keeps AI result unchanged with `toolkitLint: { available: false, reason, ranked: [] }`. Direct `/title-lint` route returns HTTP `503 TOOLKIT_NOT_INSTALLED`. |
+| Audience Retention | `server/analytics/retention.service.ts` (`analyzeStudioRetentionCsv`) + `server/toolkit/toolkit.retention.ts` + `POST /api/v1/analytics/retention/toolkit` | `yt-retention` (`skills/yt-retention/retention.py <file.csv> [--duration <seconds>] --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED`; existing API retention curve and AI insights continue to work unchanged, and the UI displays an Arabic/English fallback notice. |
 
 **Removed legacy helper:** `parseAiChaptersJson` in `server/chapters/chapters.service.ts` has been removed, and chapter generation no longer calls the AI orchestrator.
 
@@ -95,11 +97,19 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 - Additive `TITLES` section JSON fields: each entry in `candidates[]` gains optional `lint: { score, chars, issues: [{ key, message }], good: string[] }`; the top-level section gains optional `toolkitLint: { available, reason?, ranked }`. `recommendedTitle` is chosen by `title.py` score first with the AI recommendation/score as tie-break.
 - Audit logging records `studio.titles_toolkit_linted` / `toolkit.title_linted` with metadata only — title and thumbnail text are never logged.
 
+**Audience retention (`yt-retention`) contract, CSV shape & response shape:**
+- CLI: `python3 retention.py <file.csv> [--duration <seconds>] --json` using a fixed `.csv` ephemeral temp file (`--transcript` is intentionally NOT exposed).
+- CSV shape: YouTube Studio export with two numeric columns — position (percent or seconds) and percentage still watching — optional header row, at least 8 valid data points, max 1 MB. Malformed CSV, `< 8` points, `> 1 MB`, or out-of-range duration (`1..86400` int) returns HTTP `400`.
+- Response shape: `{ hookLeak: number | null, cliffs: [{ from, to, lost, atSeconds }], slide: number | null, points: [{ position, watchPct }] }` (the route also includes `{ videoId, persisted }`). Both snake_case (`hook_leak`, `at_seconds`, `slide_rate`) and camelCase keys emitted by `retention.py` are accepted by `parseRetentionJson`.
+- Additive persistence: nullable `toolkitAnalysisJson Json?` on `YouTubeVideoRetentionReport` (migration `20261229050000_phase8_retention_toolkit_json`) stores `{ hookLeak, cliffs, slide, points }` alongside the existing retention curve and is surfaced additively as `toolkitAnalysis` on `VideoRetentionReportDto`.
+- Fallback behavior: when `/opt/yt-skill` is unavailable, `POST /api/v1/analytics/retention/toolkit` returns HTTP `503 TOOLKIT_NOT_INSTALLED` without crashing the request; the Audience Retention UI renders a clear localized EN/AR fallback notice while preserving the existing chart and AI insights flow.
+- Audit logging records `analytics.retention_toolkit_analyzed` with `{ toolId, persisted, durationSec, pointCount, cliffCount }` — raw CSV contents are never logged.
+
 **What still runs in TypeScript:**
 - `validateYouTubeChapters` in `server/chapters/chapters.service.ts` — retained because it is imported by `server/publishing/validation.ts` and used by `updateDraft`, `validateDraft`, `approveDraft`, and `exportDraft`.
 - `computeChapterContentDigest` and `ChaptersServiceError` (imported by `server/routes/shorts.routes.ts` and `server/shorts/shorts.service.ts`).
 - Transcript parsing/persistence (`server/media/transcript.ts` and `chaptersRepository`), SRT serialization (`segmentsToSrt`), toolkit JSON mapping (`mapToolkitChaptersJson`), draft versioning/approval invalidation, and audit logging.
-- All other core modules (`script-writer`, `title-thumbnail`, `audience-retention`, `shorts-discovery`, etc.) still run their existing TypeScript/service implementations.
+- All other core modules (`script-writer`, `title-thumbnail`, official YouTube Analytics retention sync/insights, `shorts-discovery`, etc.) still run their existing TypeScript/service implementations.
 
 ## 8. Deliberately Not Done Yet
 

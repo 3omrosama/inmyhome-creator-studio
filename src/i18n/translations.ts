@@ -532,6 +532,21 @@ export interface TranslationDictionary {
       dropOffHypotheses: string;
       strengthsObserved: string;
       emptyCurveTitle: string;
+      csvPanelTitle: string;
+      csvPanelHint: string;
+      csvFileLabel: string;
+      csvDurationLabel: string;
+      csvAnalyzeBtn: string;
+      csvAnalyzing: string;
+      csvHookLeakLabel: string;
+      csvHookLeakHint: string;
+      csvSlideLabel: string;
+      csvSlideHint: string;
+      csvCliffsTitle: string;
+      csvNoCliffs: string;
+      csvPointsLabel: string;
+      csvToolkitUnavailableTitle: string;
+      csvToolkitUnavailableHint: string;
     };
     commentsIntel: {
       heading: string;
@@ -1737,6 +1752,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         dropOffHypotheses: 'Drop-Off Hypotheses',
         strengthsObserved: 'Strengths Observed',
         emptyCurveTitle: 'Retention curve unavailable for this video',
+        csvPanelTitle: 'Studio Retention CSV Analyzer',
+        csvPanelHint: 'Upload a 2-column YouTube Studio retention CSV export (minimum 8 points, max 1 MB).',
+        csvFileLabel: 'Choose Studio CSV (.csv)',
+        csvDurationLabel: 'Video duration (sec)',
+        csvAnalyzeBtn: 'Analyze CSV',
+        csvAnalyzing: 'Analyzing...',
+        csvHookLeakLabel: 'Hook Leak (First 30s)',
+        csvHookLeakHint: 'Audience lost in the opening 30 seconds.',
+        csvSlideLabel: 'Middle Slide Rate',
+        csvSlideHint: 'Gradual drop across the flat middle.',
+        csvCliffsTitle: 'Steepest Cliffs',
+        csvNoCliffs: 'No steep drop-off cliffs detected.',
+        csvPointsLabel: 'CSV Points',
+        csvToolkitUnavailableTitle: 'Retention Analyzer Unavailable',
+        csvToolkitUnavailableHint: 'The youtube-agent-skill toolkit is not installed on this server. Official YouTube Analytics curves remain available.',
       },
       commentsIntel: {
         heading: 'Comments Intelligence',
@@ -3018,6 +3048,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         dropOffHypotheses: 'فرضيات أسباب الهبوط',
         strengthsObserved: 'نقاط القوة المُلاحظة',
         emptyCurveTitle: 'منحنى الاحتفاظ غير متاح لهذا الفيديو',
+        csvPanelTitle: 'تحليل ملف CSV من استوديو يوتيوب',
+        csvPanelHint: 'ارفع ملف تصدير الاحتفاظ المكوّن من عمودين من استوديو يوتيوب (8 نقاط على الأقل، حد أقصى 1 ميجابايت).',
+        csvFileLabel: 'اختيار ملف CSV (.csv)',
+        csvDurationLabel: 'مدة الفيديو (ثانية)',
+        csvAnalyzeBtn: 'تحليل الملف',
+        csvAnalyzing: 'جارٍ التحليل...',
+        csvHookLeakLabel: 'تسرّب الخطاف (أول 30 ثانية)',
+        csvHookLeakHint: 'نسبة الجمهور المفقودة في أول 30 ثانية.',
+        csvSlideLabel: 'معدل الانحدار الأوسط',
+        csvSlideHint: 'التراجع التدريجي خلال منتصف الفيديو.',
+        csvCliffsTitle: 'أحدّ الهبوطات (Cliffs)',
+        csvNoCliffs: 'لم يتم رصد هبوطات حادة.',
+        csvPointsLabel: 'نقاط الملف',
+        csvToolkitUnavailableTitle: 'أداة تحليل الاحتفاظ غير متاحة',
+        csvToolkitUnavailableHint: 'حزمة youtube-agent-skill غير مثبّتة على هذا الخادم. تظل منحنيات YouTube Analytics الرسمية متاحة.',
       },
       commentsIntel: {
         heading: 'ذكاء التعليقات (Comments Intelligence)',

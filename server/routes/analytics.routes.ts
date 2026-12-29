@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
-import { Router, type RequestHandler, type Response } from 'express';
+import express, { Router, type RequestHandler, type Response } from 'express';
 import { AiGatewayError } from '../ai/errors.ts';
 import { getClientIp, type AuthenticatedRequest } from '../auth.ts';
+import { ToolkitRetentionError } from '../toolkit/toolkit.retention.ts';
 import type { AiProviderId, Locale } from '../types.ts';
 import {
   AnalyticsInputError,
@@ -62,6 +63,10 @@ function handleAnalyticsError(res: Response, error: unknown, fallbackMessage: st
     return;
   }
   if (error instanceof RetentionConflictError) {
+    sendError(res, error.httpStatus, error.code, error.message);
+    return;
+  }
+  if (error instanceof ToolkitRetentionError) {
     sendError(res, error.httpStatus, error.code, error.message);
     return;
   }
@@ -169,6 +174,67 @@ export function createAnalyticsRouter(deps: AnalyticsRouterDeps): Router {
       handleAnalyticsError(res, error, 'Failed to load video analytics detail.');
     }
   });
+
+  // Module B (Phase 8 Part 7): Analyze YouTube Studio retention CSV with vendored yt-retention/retention.py
+  router.post(
+    '/retention/toolkit',
+    requireAuth,
+    express.json({ limit: '1.5mb' }),
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? req.body
+          : {}) as Record<string, unknown>;
+
+        if (typeof body.csv !== 'string' || body.csv.trim().length === 0) {
+          sendError(res, 400, 'INVALID_RETENTION_CSV', 'csv must be a non-empty string.');
+          return;
+        }
+        if (Buffer.byteLength(body.csv, 'utf8') > 1024 * 1024) {
+          sendError(res, 400, 'INVALID_RETENTION_CSV', 'Retention CSV exceeds the 1 MB size limit.');
+          return;
+        }
+
+        if (body.videoId !== undefined && body.videoId !== null && typeof body.videoId !== 'string') {
+          sendError(res, 400, 'INVALID_VIDEO_ID', 'videoId must be a string.');
+          return;
+        }
+        const videoId =
+          typeof body.videoId === 'string' && body.videoId.trim().length > 0
+            ? body.videoId.trim()
+            : undefined;
+
+        let duration: number | undefined;
+        if (body.duration !== undefined && body.duration !== null && body.duration !== '') {
+          const parsedDuration = typeof body.duration === 'number' ? body.duration : Number(body.duration);
+          if (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 86400) {
+            sendError(
+              res,
+              400,
+              'INVALID_DURATION',
+              'duration must be an integer between 1 and 86400 seconds.',
+            );
+            return;
+          }
+          duration = parsedDuration;
+        }
+
+        const result = await retentionService.analyzeStudioRetentionCsv({
+          workspaceId: req.session!.workspaceId,
+          userId: req.session!.sub,
+          userEmail: req.session!.email,
+          ipAddress: getClientIp(req),
+          videoId,
+          csv: body.csv,
+          duration,
+        });
+
+        sendOk(res, result);
+      } catch (error) {
+        handleAnalyticsError(res, error, 'Failed to analyze retention CSV with toolkit.');
+      }
+    },
+  );
 
   // Module B: Audience Retention curve for an owned video
   router.get('/retention/:videoId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {

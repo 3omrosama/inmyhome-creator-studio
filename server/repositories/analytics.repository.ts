@@ -1,10 +1,14 @@
 import {
   Phase4DataAvailability,
+  Prisma,
   YouTubeMetricAvailability,
   type PrismaClient,
 } from '@prisma/client';
 import { prisma as defaultPrisma } from '../db/prisma.ts';
-import type { Phase4AvailabilityStatusDto } from '../types.ts';
+import type {
+  Phase4AvailabilityStatusDto,
+  RetentionToolkitAnalysisDto,
+} from '../types.ts';
 import { toDateOnlyUtc } from '../youtube/config.ts';
 import {
   toSafeJsonNumber,
@@ -69,6 +73,7 @@ export interface StoredRetentionReportRecord {
   endRetentionRatio: number | null;
   steepestDropRatio: number | null;
   steepestDropDelta: number | null;
+  toolkitAnalysisJson?: RetentionToolkitAnalysisDto | null;
   lastErrorCode: string | null;
   lastErrorMessageSafe: string | null;
   syncedAt: string | null;
@@ -367,6 +372,10 @@ export class AnalyticsRepository {
       endRetentionRatio: report.endRetentionRatio,
       steepestDropRatio: report.steepestDropRatio,
       steepestDropDelta: report.steepestDropDelta,
+      toolkitAnalysisJson:
+        report.toolkitAnalysisJson && typeof report.toolkitAnalysisJson === 'object'
+          ? (report.toolkitAnalysisJson as unknown as RetentionToolkitAnalysisDto)
+          : null,
       lastErrorCode: report.lastErrorCode,
       lastErrorMessageSafe: report.lastErrorMessageSafe,
       syncedAt: report.syncedAt ? report.syncedAt.toISOString() : null,
@@ -391,6 +400,7 @@ export class AnalyticsRepository {
     endRetentionRatio?: number | null;
     steepestDropRatio?: number | null;
     steepestDropDelta?: number | null;
+    toolkitAnalysisJson?: RetentionToolkitAnalysisDto | null;
     lastErrorCode?: string | null;
     lastErrorMessageSafe?: string | null;
     points?: StoredRetentionPointRecord[];
@@ -398,6 +408,12 @@ export class AnalyticsRepository {
     const audienceType = input.audienceType ?? 'ORGANIC';
     const now = new Date();
     const points = input.points ?? [];
+    const toolkitJsonField =
+      input.toolkitAnalysisJson === undefined
+        ? undefined
+        : input.toolkitAnalysisJson === null
+          ? Prisma.DbNull
+          : (input.toolkitAnalysisJson as unknown as Prisma.InputJsonValue);
 
     const saved = await this.db.$transaction(async (tx) => {
       const report = await tx.youTubeVideoRetentionReport.upsert({
@@ -413,12 +429,13 @@ export class AnalyticsRepository {
           availabilityStatus: input.availabilityStatus,
           startDate: input.startDate ? toDateOnlyUtc(input.startDate) : null,
           endDate: input.endDate ? toDateOnlyUtc(input.endDate) : null,
-          pointCount: points.length,
+          ...(input.points !== undefined ? { pointCount: points.length } : {}),
           introRetentionRatio: input.introRetentionRatio ?? null,
           medianWatchRatio: input.medianWatchRatio ?? null,
           endRetentionRatio: input.endRetentionRatio ?? null,
           steepestDropRatio: input.steepestDropRatio ?? null,
           steepestDropDelta: input.steepestDropDelta ?? null,
+          ...(toolkitJsonField !== undefined ? { toolkitAnalysisJson: toolkitJsonField } : {}),
           lastErrorCode: input.lastErrorCode ?? null,
           lastErrorMessageSafe: input.lastErrorMessageSafe ?? null,
           syncedAt: now,
@@ -437,6 +454,7 @@ export class AnalyticsRepository {
           endRetentionRatio: input.endRetentionRatio ?? null,
           steepestDropRatio: input.steepestDropRatio ?? null,
           steepestDropDelta: input.steepestDropDelta ?? null,
+          ...(toolkitJsonField !== undefined ? { toolkitAnalysisJson: toolkitJsonField } : {}),
           lastErrorCode: input.lastErrorCode ?? null,
           lastErrorMessageSafe: input.lastErrorMessageSafe ?? null,
           syncedAt: now,
@@ -478,6 +496,10 @@ export class AnalyticsRepository {
       endRetentionRatio: saved.endRetentionRatio,
       steepestDropRatio: saved.steepestDropRatio,
       steepestDropDelta: saved.steepestDropDelta,
+      toolkitAnalysisJson:
+        saved.toolkitAnalysisJson && typeof saved.toolkitAnalysisJson === 'object'
+          ? (saved.toolkitAnalysisJson as unknown as RetentionToolkitAnalysisDto)
+          : null,
       lastErrorCode: saved.lastErrorCode,
       lastErrorMessageSafe: saved.lastErrorMessageSafe,
       syncedAt: saved.syncedAt ? saved.syncedAt.toISOString() : null,

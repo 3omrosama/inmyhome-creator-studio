@@ -22,10 +22,13 @@ import type {
   AiProviderId,
   Locale,
   Phase4AvailabilityStatusDto,
+  RetentionToolkitAnalysisDto,
   VideoRetentionInsightsDto,
   VideoRetentionPointDto,
   VideoRetentionReportDto,
 } from '../types.ts';
+import { analyzeRetentionCsv } from '../toolkit/toolkit.retention.ts';
+import type { runToolkitTool } from '../toolkit/toolkit.runner.ts';
 import {
   youtubeAnalyticsApiClient,
   type YouTubeAnalyticsApiClient,
@@ -201,6 +204,10 @@ export interface AudienceRetentionServiceDeps {
   orchestrator?: AiOrchestrator;
   draftRepo?: ContentDraftRepository;
   auditRepo?: AuditRepository;
+  retentionAnalyzer?: typeof analyzeRetentionCsv;
+  toolkitRoot?: string;
+  isToolkitAvailable?: (root?: string) => boolean;
+  toolkitRunner?: typeof runToolkitTool;
   nowFn?: () => Date;
 }
 
@@ -211,6 +218,10 @@ export class AudienceRetentionService {
   private readonly orchestrator: AiOrchestrator;
   private readonly draftRepo: ContentDraftRepository;
   private readonly auditRepo: AuditRepository;
+  private readonly retentionAnalyzer: typeof analyzeRetentionCsv;
+  private readonly toolkitRoot?: string;
+  private readonly isToolkitAvailable?: (root?: string) => boolean;
+  private readonly toolkitRunner?: typeof runToolkitTool;
   private readonly nowFn: () => Date;
 
   constructor(deps: AudienceRetentionServiceDeps = {}) {
@@ -220,6 +231,10 @@ export class AudienceRetentionService {
     this.orchestrator = deps.orchestrator ?? aiOrchestrator;
     this.draftRepo = deps.draftRepo ?? contentDraftRepository;
     this.auditRepo = deps.auditRepo ?? auditRepository;
+    this.retentionAnalyzer = deps.retentionAnalyzer ?? analyzeRetentionCsv;
+    this.toolkitRoot = deps.toolkitRoot;
+    this.isToolkitAvailable = deps.isToolkitAvailable;
+    this.toolkitRunner = deps.toolkitRunner;
     this.nowFn = deps.nowFn ?? (() => new Date());
   }
 
@@ -296,6 +311,7 @@ export class AudienceRetentionService {
         steepestDropDeltaPct: toPctOrNull(stored?.steepestDropDelta ?? null),
       },
       points,
+      toolkitAnalysis: stored?.toolkitAnalysisJson ?? null,
       lastErrorCode: stored?.lastErrorCode ?? null,
       lastErrorMessageSafe: stored?.lastErrorMessageSafe ?? null,
     };
@@ -399,6 +415,103 @@ export class AudienceRetentionService {
       });
       return this.formatReportDto(video, channel, saved);
     }
+  }
+
+  /**
+   * Analyzes an uploaded YouTube Studio audience-retention CSV using the vendored
+   * `yt-retention` script (`skills/yt-retention/retention.py`). When `videoId` is supplied,
+   * persists `{ hookLeak, cliffs, slide, points, durationSec, analyzedAt }` additively
+   * alongside any existing YouTube API retention curve without modifying existing fields.
+   */
+  async analyzeStudioRetentionCsv(params: {
+    workspaceId: string;
+    userId: string;
+    userEmail: string;
+    ipAddress: string;
+    videoId?: string;
+    csv: string;
+    duration?: number;
+  }): Promise<RetentionToolkitAnalysisDto & { videoId: string | null; persisted: boolean }> {
+    let owned: { video: YouTubeVideoDto; channel: YouTubeChannelDto } | null = null;
+    if (params.videoId) {
+      owned = await this.resolveOwnedVideo(params.workspaceId, params.videoId);
+    }
+
+    const effectiveDuration =
+      params.duration !== undefined
+        ? params.duration
+        : owned?.video.durationSec && owned.video.durationSec >= 1 && owned.video.durationSec <= 86400
+          ? Math.round(owned.video.durationSec)
+          : undefined;
+
+    const parsed = await this.retentionAnalyzer(
+      { csv: params.csv, duration: effectiveDuration },
+      {
+        root: this.toolkitRoot,
+        isAvailable: this.isToolkitAvailable,
+        runner: this.toolkitRunner,
+      },
+    );
+
+    const analyzedAt = this.nowFn().toISOString();
+    const analysis: RetentionToolkitAnalysisDto = {
+      ...parsed,
+      durationSec: effectiveDuration ?? null,
+      analyzedAt,
+    };
+
+    if (owned) {
+      const existing = await this.analyticsRepo.getRetentionReport(
+        params.workspaceId,
+        owned.video.id,
+      );
+      await this.analyticsRepo.upsertRetentionReport({
+        workspaceId: params.workspaceId,
+        channelId: owned.channel.id,
+        videoId: owned.video.id,
+        audienceType: existing?.audienceType ?? 'ORGANIC',
+        availabilityStatus:
+          (existing?.availabilityStatus as Phase4DataAvailability | undefined) ??
+          Phase4DataAvailability.NO_DATA,
+        startDate: existing?.startDate ?? null,
+        endDate: existing?.endDate ?? null,
+        introRetentionRatio: existing?.introRetentionRatio ?? null,
+        medianWatchRatio: existing?.medianWatchRatio ?? null,
+        endRetentionRatio: existing?.endRetentionRatio ?? null,
+        steepestDropRatio: existing?.steepestDropRatio ?? null,
+        steepestDropDelta: existing?.steepestDropDelta ?? null,
+        lastErrorCode: existing?.lastErrorCode ?? null,
+        lastErrorMessageSafe: existing?.lastErrorMessageSafe ?? null,
+        toolkitAnalysisJson: analysis,
+      });
+    }
+
+    // Metadata only — never log raw CSV contents.
+    await this.auditRepo
+      .append({
+        workspaceId: params.workspaceId,
+        actorUserId: params.userId,
+        actorEmail: params.userEmail,
+        action: 'analytics.retention_toolkit_analyzed',
+        resourceType: owned ? 'youtube_video' : 'toolkit_tool',
+        resourceId: owned ? owned.video.id : 'yt-retention',
+        ipAddress: params.ipAddress,
+        outcome: 'success',
+        details: {
+          toolId: 'yt-retention',
+          persisted: Boolean(owned),
+          durationSec: effectiveDuration ?? null,
+          pointCount: analysis.points.length,
+          cliffCount: analysis.cliffs.length,
+        },
+      })
+      .catch(() => {});
+
+    return {
+      ...analysis,
+      videoId: owned ? owned.video.id : null,
+      persisted: Boolean(owned),
+    };
   }
 
   /**

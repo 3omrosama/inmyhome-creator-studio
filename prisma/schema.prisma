@@ -1130,6 +1130,7 @@ model YouTubeVideoRetentionReport {
   endRetentionRatio    Float?
   steepestDropRatio    Float?
   steepestDropDelta    Float?
+  toolkitAnalysisJson  Json?
   lastErrorCode        String?
   lastErrorMessageSafe String?
   syncedAt             DateTime?
