@@ -30,7 +30,7 @@ Only the six tools defined statically in `server/toolkit/toolkit.registry.ts` ca
 | `yt-package` | `skills/yt-package/title.py` | `text_or_flags` | `.txt` | `--title` (string ≤ 300), `--thumb` (string ≤ 200), `--json` (bool) |
 | `yt-retention` | `skills/yt-retention/retention.py` | `file` | `.csv` | `--duration` (int 1–86400), `--json` (bool) |
 | `yt-script` | `skills/yt-script/hookscore.py` | `text_or_flags` | `.txt` | `--hook` (string ≤ 1000) |
-| `yt-viral` | `skills/yt-viral/swipe.py` | `file` | `.json` | `--min` (number 0.1–1000) |
+| `yt-viral` | `skills/yt-viral/swipe.py` | `file` | `.json` | `--min` (number 0.1–1000), `--json` (bool) |
 
 > **Intentional exclusion:** `--transcript` on `yt-retention` is deliberately omitted from the registry because it expects a server-side file path, and the Toolkit Bridge never accepts user-supplied paths.
 
@@ -45,8 +45,9 @@ All routes are mounted behind `requireAuth` at `/api/v1/toolkit`:
 - `POST /api/v1/toolkit/run` — validates `{ toolId, text?, filename?, flags? }` (scoped 3 MB JSON body limit; 2 MB max input content), executes the whitelisted script, logs metadata-only audit event `toolkit.tool_executed`, and returns `{ exitCode, stdout, stderr, timedOut, json }`.
 - `POST /api/v1/toolkit/title-lint` — runs `yt-package` (`skills/yt-package/title.py --json`) directly without requiring an AI provider. Accepts `{ title, thumb? }` or `{ titles: [], thumb? }`, returns `{ score, chars, issues: [{ key, message }], good, ranked }`, maps missing toolkit to HTTP `503 TOOLKIT_NOT_INSTALLED`, and logs metadata-only audit event `toolkit.title_linted` (never logs title/thumbnail text).
 - `POST /api/v1/analytics/retention/toolkit` — mounted under `/api/v1/analytics` behind `requireAuth` with a scoped 1.5 MB JSON body limit; runs `yt-retention` (`skills/yt-retention/retention.py <file.csv> [--duration <seconds>] --json`, no `--transcript`) on an uploaded YouTube Studio retention CSV (max 1 MB). Rejects malformed CSV, fewer than 8 points, or invalid duration with HTTP `400`, maps missing toolkit to HTTP `503 TOOLKIT_NOT_INSTALLED`, persists the analysis additively when `videoId` is supplied, and logs metadata-only audit event `analytics.retention_toolkit_analyzed`.
+- `POST /api/v1/intelligence/competitor/swipe-toolkit` — mounted under `/api/v1/intelligence/competitor` behind `requireAuth` with a scoped 1.2 MB JSON body limit; runs `yt-viral` (`skills/yt-viral/swipe.py collected.json [--min 1.5] --json`) on a collected video JSON list (1–500 videos, max 1 MB). Rejects empty, over-cap, or malformed entries with HTTP `400`, maps missing toolkit to HTTP `503 TOOLKIT_NOT_INSTALLED`, returns `{ outliers, skippedThinChannels, minMultiple, videoCount, analyzedAt }`, and logs metadata-only audit event `intelligence.competitor_swipe_analyzed` (no titles, URLs, or channel payloads logged).
 
-Existing endpoints (including `/api/v1/system/overview`) and prior database migrations remain unchanged; Part 7 adds a single nullable JSON column `toolkitAnalysisJson` on `YouTubeVideoRetentionReport` (`20261229050000_phase8_retention_toolkit_json`).
+Existing endpoints (including `/api/v1/system/overview`) and prior database migrations remain unchanged; Part 7 adds a single nullable JSON column `toolkitAnalysisJson` on `YouTubeVideoRetentionReport` (`20261229050000_phase8_retention_toolkit_json`). Part 8 adds no database migration.
 
 ### Five Runnable Prompt-Only Skills
 
@@ -86,6 +87,7 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 | Hook Scoring (Hook Lab) | `server/ai/content-engine.service.ts` (`evaluateHook`, `improveHook`) + `server/toolkit/toolkit.hookscore.ts` | `yt-script` (`skills/yt-script/hookscore.py`, one hook per line) via `runToolkitTool` | Additive only: never fails the request; returns hooks unchanged with `toolkitScoring: { scored: false, reason }` (no DB migration) |
 | Title & Thumbnail Lab | `server/studio/content-studio.service.ts` (`titles` task) + `server/toolkit/toolkit.title.ts` + `POST /api/v1/toolkit/title-lint` | `yt-package` (`skills/yt-package/title.py --title "<t>" [--thumb "<t>"] --json` or `titles.txt --json`) via `runToolkitTool` | In Studio `titles` task: keeps AI result unchanged with `toolkitLint: { available: false, reason, ranked: [] }`. Direct `/title-lint` route returns HTTP `503 TOOLKIT_NOT_INSTALLED`. |
 | Audience Retention | `server/analytics/retention.service.ts` (`analyzeStudioRetentionCsv`) + `server/toolkit/toolkit.retention.ts` + `POST /api/v1/analytics/retention/toolkit` | `yt-retention` (`skills/yt-retention/retention.py <file.csv> [--duration <seconds>] --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED`; existing API retention curve and AI insights continue to work unchanged, and the UI displays an Arabic/English fallback notice. |
+| Competitor Intelligence (Viral Outliers) | `server/intelligence/competitor.service.ts` (`analyzeSwipeWithToolkit`) + `server/toolkit/toolkit.swipe.ts` + `POST /api/v1/intelligence/competitor/swipe-toolkit` | `yt-viral` (`skills/yt-viral/swipe.py collected.json [--min 1.5] --json`) via `runToolkitTool` | Returns HTTP `503 TOOLKIT_NOT_INSTALLED`; existing watchlist, public comparison, and AI insights continue to work unchanged, and the UI displays an Arabic/English fallback notice. |
 
 **Removed legacy helper:** `parseAiChaptersJson` in `server/chapters/chapters.service.ts` has been removed, and chapter generation no longer calls the AI orchestrator.
 
@@ -105,11 +107,18 @@ The six tool-backed skills (`yt-chapters`, `yt-edit`, `yt-package`, `yt-retentio
 - Fallback behavior: when `/opt/yt-skill` is unavailable, `POST /api/v1/analytics/retention/toolkit` returns HTTP `503 TOOLKIT_NOT_INSTALLED` without crashing the request; the Audience Retention UI renders a clear localized EN/AR fallback notice while preserving the existing chart and AI insights flow.
 - Audit logging records `analytics.retention_toolkit_analyzed` with `{ toolId, persisted, durationSec, pointCount, cliffCount }` — raw CSV contents are never logged.
 
+**Viral outliers (`yt-viral`) contract, input shape & response shape:**
+- CLI: `python3 swipe.py collected.json [--min 1.5] --json` using a fixed `.json` ephemeral temp file.
+- Input shape: `{ videos: [{ channel, title, views, url?, duration? }], min? }` (1–500 videos, serialized payload max 1 MB, `min` in `0.1..1000` defaulting to `1.5`). Empty arrays, lists over 500 items, missing `channel`/`title`/numeric `views`, or oversized payloads return HTTP `400`. Non-`http(s)` URLs are stripped for safety.
+- Response shape: `{ outliers: [{ channel, title, views, median, multiple, formula, url }], skippedThinChannels: [{ channel, count }], minMultiple, videoCount, analyzedAt }`. `swipe.py` ranks each video as a multiple of its own channel's median views (requiring ≥ 4 videos per channel), matches outlier title formulas from `skills/yt-script/hooks.json`, and returns thin channels in `skipped_thin_channels`.
+- Fallback behavior: when `/opt/yt-skill` is unavailable, `POST /api/v1/intelligence/competitor/swipe-toolkit` returns HTTP `503 TOOLKIT_NOT_INSTALLED` without crashing; the Competitor Intelligence UI displays a clear localized EN/AR fallback notice while preserving the watchlist, public comparison, and AI insights tabs.
+- Audit logging records `intelligence.competitor_swipe_analyzed` with `{ toolId, videoCount, outlierCount, skippedChannelCount, minMultiple }` — raw video titles, URLs, and channel lists are never logged.
+
 **What still runs in TypeScript:**
 - `validateYouTubeChapters` in `server/chapters/chapters.service.ts` — retained because it is imported by `server/publishing/validation.ts` and used by `updateDraft`, `validateDraft`, `approveDraft`, and `exportDraft`.
 - `computeChapterContentDigest` and `ChaptersServiceError` (imported by `server/routes/shorts.routes.ts` and `server/shorts/shorts.service.ts`).
 - Transcript parsing/persistence (`server/media/transcript.ts` and `chaptersRepository`), SRT serialization (`segmentsToSrt`), toolkit JSON mapping (`mapToolkitChaptersJson`), draft versioning/approval invalidation, and audit logging.
-- All other core modules (`script-writer`, `title-thumbnail`, official YouTube Analytics retention sync/insights, `shorts-discovery`, etc.) still run their existing TypeScript/service implementations.
+- All other core modules (`script-writer`, official YouTube Analytics retention sync/insights, official YouTube Data API competitor tracking/comparison, `shorts-discovery`, etc.) still run their existing TypeScript/service implementations.
 
 ## 8. Deliberately Not Done Yet
 

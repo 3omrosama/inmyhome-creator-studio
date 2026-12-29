@@ -63,7 +63,10 @@ import { createAiContentRouter } from './routes/ai-content.routes.ts';
 import { createAnalyticsRouter } from './routes/analytics.routes.ts';
 import { createChaptersRouter } from './routes/chapters.routes.ts';
 import { createCommentsIntelligenceRouter } from './routes/comments-intelligence.routes.ts';
-import { createCompetitorRouter } from './routes/competitor.routes.ts';
+import {
+  createCompetitorRouter,
+  createCompetitorSwipeRouter,
+} from './routes/competitor.routes.ts';
 import { createContentDraftsRouter } from './routes/content-drafts.routes.ts';
 import { createMediaRouter } from './routes/media.routes.ts';
 import {
@@ -980,6 +983,14 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     createCommentsIntelligenceRouter({
       requireAuth,
       service: commentsIntelSvc,
+    }),
+  );
+
+  app.use(
+    '/api/v1/intelligence/competitor',
+    createCompetitorSwipeRouter({
+      requireAuth,
+      service: competitorSvc,
     }),
   );
 

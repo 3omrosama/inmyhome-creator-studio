@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Clapperboard,
   ExternalLink,
+  Flame,
   Globe,
   Info,
   Pause,
@@ -11,6 +13,7 @@ import {
   RefreshCw,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { AnalyticsChart } from '../components/AnalyticsChart';
@@ -25,6 +28,7 @@ import type {
   CompetitorVideo,
   Locale,
   ModuleId,
+  SwipeAnalysisResult,
   YouTubeChannelItem,
 } from '../types/studio';
 
@@ -37,7 +41,17 @@ interface CompetitorIntelligenceViewProps {
   ) => void;
 }
 
-type CompetitorTab = 'watchlist' | 'comparison';
+type CompetitorTab = 'watchlist' | 'comparison' | 'swipe';
+
+function getSafeExternalUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export const CompetitorIntelligenceView: React.FC<CompetitorIntelligenceViewProps> = ({
   locale,
@@ -75,6 +89,14 @@ export const CompetitorIntelligenceView: React.FC<CompetitorIntelligenceViewProp
 
   // Delete confirmation modal
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<CompetitorChannel | null>(null);
+
+  // Swipe (yt-viral) analyzer state
+  const [swipeJsonText, setSwipeJsonText] = useState('');
+  const [swipeMin, setSwipeMin] = useState('1.5');
+  const [swipeRunning, setSwipeRunning] = useState(false);
+  const [swipeResult, setSwipeResult] = useState<SwipeAnalysisResult | null>(null);
+  const [swipeError, setSwipeError] = useState<string | null>(null);
+  const [swipeUnavailable, setSwipeUnavailable] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [syncingId, setSyncingId] = useState<string | null>(null);
@@ -287,6 +309,61 @@ export const CompetitorIntelligenceView: React.FC<CompetitorIntelligenceViewProp
       );
     } finally {
       setGeneratingInsights(false);
+    }
+  };
+
+  const handleImportSwipeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setSwipeJsonText(text);
+      setSwipeError(null);
+      setSwipeUnavailable(false);
+    } catch {
+      setSwipeError(cp.swipeInvalidJson);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleRunSwipe = async () => {
+    setSwipeError(null);
+    setSwipeUnavailable(false);
+    let parsedVideos: unknown;
+    try {
+      parsedVideos = JSON.parse(swipeJsonText);
+    } catch {
+      setSwipeError(cp.swipeInvalidJson);
+      return;
+    }
+    if (!Array.isArray(parsedVideos)) {
+      setSwipeError(cp.swipeInvalidJson);
+      return;
+    }
+
+    const numericMin = swipeMin.trim() === '' ? undefined : Number(swipeMin);
+    setSwipeRunning(true);
+    try {
+      const res = await apiRequest<SwipeAnalysisResult>(
+        '/api/v1/intelligence/competitor/swipe-toolkit',
+        {
+          method: 'POST',
+          body: {
+            videos: parsedVideos,
+            ...(numericMin !== undefined && Number.isFinite(numericMin) ? { min: numericMin } : {}),
+          },
+        },
+      );
+      setSwipeResult(res);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503 && err.code === 'TOOLKIT_NOT_INSTALLED') {
+        setSwipeUnavailable(true);
+      } else {
+        setSwipeError(err instanceof ApiError ? err.message : 'Failed to rank outlier videos.');
+      }
+    } finally {
+      setSwipeRunning(false);
     }
   };
 
@@ -584,8 +661,8 @@ export const CompetitorIntelligenceView: React.FC<CompetitorIntelligenceViewProp
         </div>
       ) : (
         <>
-          {/* Watchlist / Comparison Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          {/* Watchlist / Comparison / Swipe Tabs */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
             <button
               type="button"
               onClick={() => setActiveTab('watchlist')}
@@ -607,6 +684,18 @@ export const CompetitorIntelligenceView: React.FC<CompetitorIntelligenceViewProp
               }`}
             >
               {cp.tabComparison}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('swipe')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg cursor-pointer ${
+                activeTab === 'swipe'
+                  ? 'bg-[#2563EB] text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              <span>{cp.tabSwipe}</span>
             </button>
           </div>
 
@@ -837,6 +926,227 @@ export const CompetitorIntelligenceView: React.FC<CompetitorIntelligenceViewProp
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {comparison.publicMetricsOnlyNotice}
               </p>
+            </div>
+          )}
+
+          {/* ================= TAB 3: VIRAL OUTLIERS (SWIPE / YT-VIRAL) ================= */}
+          {activeTab === 'swipe' && (
+            <div className="space-y-4">
+              <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-[#2563EB]" />
+                      <span>{cp.swipePanelTitle}</span>
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                      {cp.swipePanelHint}
+                    </p>
+                  </div>
+
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{cp.swipeImportBtn}</span>
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={(e) => void handleImportSwipeFile(e)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  <label className="font-medium text-slate-700 dark:text-slate-300">
+                    {cp.swipeJsonLabel}
+                  </label>
+                  <textarea
+                    rows={7}
+                    dir="ltr"
+                    value={swipeJsonText}
+                    onChange={(e) => setSwipeJsonText(e.target.value)}
+                    placeholder={cp.swipeJsonPlaceholder}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 font-mono text-xs leading-relaxed"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-end justify-between gap-3 text-xs">
+                  <div className="space-y-1">
+                    <label className="block font-medium text-slate-700 dark:text-slate-300">
+                      {cp.swipeMinLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      max="1000"
+                      dir="ltr"
+                      value={swipeMin}
+                      onChange={(e) => setSwipeMin(e.target.value)}
+                      className="w-28 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 font-mono tabular-nums"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleRunSwipe()}
+                    disabled={swipeRunning || !swipeJsonText.trim()}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white cursor-pointer"
+                  >
+                    <Flame className={`w-3.5 h-3.5 ${swipeRunning ? 'animate-pulse' : ''}`} />
+                    <span>{swipeRunning ? cp.swipeAnalyzing : cp.swipeAnalyzeBtn}</span>
+                  </button>
+                </div>
+
+                {swipeUnavailable && (
+                  <div className="p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold">{cp.swipeToolkitUnavailableTitle}</div>
+                      <p className="mt-0.5">{cp.swipeToolkitUnavailableHint}</p>
+                    </div>
+                  </div>
+                )}
+
+                {swipeError && (
+                  <div className="px-3.5 py-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
+                    {swipeError}
+                  </div>
+                )}
+              </section>
+
+              {swipeResult && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+                    <span>
+                      {cp.swipeSummaryVideos}:{' '}
+                      <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                        <bdi dir="ltr">{fmtNum(swipeResult.videoCount)}</bdi>
+                      </strong>
+                    </span>
+                    <span>
+                      {cp.swipeSummaryOutliers}:{' '}
+                      <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                        <bdi dir="ltr">{fmtNum(swipeResult.outliers.length)}</bdi>
+                      </strong>
+                    </span>
+                    <span>
+                      {cp.swipeMinLabel}:{' '}
+                      <strong className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                        <bdi dir="ltr">{swipeResult.minMultiple}×</bdi>
+                      </strong>
+                    </span>
+                  </div>
+
+                  <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {cp.swipeOutliersTitle}
+                      </h3>
+                    </div>
+
+                    {swipeResult.outliers.length === 0 ? (
+                      <div className="p-6 text-xs text-slate-500">{cp.swipeNoOutliers}</div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-start text-xs">
+                          <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                            <tr>
+                              <th className="py-2.5 px-4 text-start font-medium">
+                                {cp.swipeColTitle}
+                              </th>
+                              <th className="py-2.5 px-4 text-start font-medium">
+                                {cp.swipeColChannel}
+                              </th>
+                              <th className="py-2.5 px-4 text-end font-medium">
+                                {cp.swipeColMultiple}
+                              </th>
+                              <th className="py-2.5 px-4 text-end font-medium">
+                                {cp.swipeColViewsVsMedian}
+                              </th>
+                              <th className="py-2.5 px-4 text-start font-medium">
+                                {cp.swipeColFormula}
+                              </th>
+                              <th className="py-2.5 px-4 text-end font-medium">
+                                {cp.swipeColLink}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            {swipeResult.outliers.map((item, idx) => {
+                              const safeUrl = getSafeExternalUrl(item.url);
+                              return (
+                                <tr key={`${item.channel}-${item.title}-${idx}`}>
+                                  <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100 max-w-xs">
+                                    {item.title}
+                                  </td>
+                                  <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                                    {item.channel}
+                                  </td>
+                                  <td className="py-3 px-4 text-end font-mono tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                    <bdi dir="ltr">{item.multiple.toFixed(2)}×</bdi>
+                                  </td>
+                                  <td className="py-3 px-4 text-end font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                                    <bdi dir="ltr">
+                                      {fmtNum(item.views)} / {fmtNum(item.median)}
+                                    </bdi>
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    {item.formula ? (
+                                      <span className="inline-block px-2 py-0.5 rounded text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                                        {item.formula}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-400">—</span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-end">
+                                    {safeUrl ? (
+                                      <a
+                                        href={safeUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                                      >
+                                        <span>{cp.swipeOpenVideo}</span>
+                                        <ExternalLink className="w-3 h-3" />
+                                      </a>
+                                    ) : (
+                                      <span className="text-slate-400">—</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+
+                  {swipeResult.skippedThinChannels.length > 0 && (
+                    <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 text-xs space-y-1.5">
+                      <div className="font-semibold text-amber-900 dark:text-amber-200">
+                        {cp.swipeSkippedTitle}
+                      </div>
+                      <p className="text-amber-800 dark:text-amber-300">{cp.swipeSkippedHint}</p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {swipeResult.skippedThinChannels.map((ch) => (
+                          <span
+                            key={ch.channel}
+                            className="px-2.5 py-1 rounded-md border border-amber-200 dark:border-amber-800 bg-white dark:bg-[#0B1120] text-amber-900 dark:text-amber-200"
+                          >
+                            {ch.channel}{' '}
+                            <bdi dir="ltr" className="font-mono text-amber-700 dark:text-amber-400">
+                              ({ch.count} {cp.swipeVideosUnit})
+                            </bdi>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </>

@@ -29,7 +29,10 @@ import type {
   CompetitorSyncRunDto,
   CompetitorVideoDto,
   Locale,
+  SwipeAnalysisResultDto,
 } from '../types.ts';
+import { runToolkitTool } from '../toolkit/toolkit.runner.ts';
+import { analyzeSwipeVideos } from '../toolkit/toolkit.swipe.ts';
 import { parseIso8601DurationToSeconds } from '../youtube/config.ts';
 import {
   youtubeDataApiClient,
@@ -157,6 +160,10 @@ export interface CompetitorServiceDeps {
   orchestrator?: AiOrchestrator;
   draftRepo?: ContentDraftRepository;
   auditRepo?: AuditRepository;
+  swipeAnalyzer?: typeof analyzeSwipeVideos;
+  toolkitRoot?: string;
+  isToolkitAvailable?: (root?: string) => boolean;
+  toolkitRunner?: typeof runToolkitTool;
   nowFn?: () => Date;
   runSyncInline?: boolean;
 }
@@ -168,6 +175,10 @@ export class CompetitorService {
   private readonly orchestrator: AiOrchestrator;
   private readonly draftRepo: ContentDraftRepository;
   private readonly auditRepo: AuditRepository;
+  private readonly swipeAnalyzer: typeof analyzeSwipeVideos;
+  private readonly toolkitRoot?: string;
+  private readonly isToolkitAvailable?: (root?: string) => boolean;
+  private readonly toolkitRunner?: typeof runToolkitTool;
   private readonly nowFn: () => Date;
   private readonly runSyncInline: boolean;
 
@@ -178,6 +189,10 @@ export class CompetitorService {
     this.orchestrator = deps.orchestrator ?? aiOrchestrator;
     this.draftRepo = deps.draftRepo ?? contentDraftRepository;
     this.auditRepo = deps.auditRepo ?? auditRepository;
+    this.swipeAnalyzer = deps.swipeAnalyzer ?? analyzeSwipeVideos;
+    this.toolkitRoot = deps.toolkitRoot;
+    this.isToolkitAvailable = deps.isToolkitAvailable;
+    this.toolkitRunner = deps.toolkitRunner;
     this.nowFn = deps.nowFn ?? (() => new Date());
     this.runSyncInline = deps.runSyncInline ?? true;
   }
@@ -1061,6 +1076,60 @@ export class CompetitorService {
         params.locale === 'ar'
           ? 'يعتمد هذا التحليل حصراً على البيانات العامة المسجلة من YouTube Data API v3 ولا يتضمن أي بيانات خاصة بالمنافس.'
           : 'This summary is grounded exclusively in tracked public YouTube Data API v3 records and contains no private competitor analytics.',
+    };
+  }
+
+  /**
+   * Ranks outlier videos in a collected JSON list by delegating to the vendored
+   * `yt-viral` script (`skills/yt-viral/swipe.py`). Non-destructive and additive:
+   * keeps all existing competitor tracking fields and behavior unchanged.
+   */
+  async analyzeSwipeWithToolkit(params: {
+    workspaceId: string;
+    userId: string;
+    userEmail: string;
+    ipAddress: string;
+    videos: unknown;
+    min?: number;
+  }): Promise<SwipeAnalysisResultDto> {
+    const result = await this.swipeAnalyzer(
+      { videos: params.videos, min: params.min },
+      {
+        root: this.toolkitRoot,
+        isAvailable: this.isToolkitAvailable,
+        runner: this.toolkitRunner,
+      },
+    );
+
+    const analyzedAt = this.nowFn().toISOString();
+
+    // Metadata only — never log raw video titles, URLs, or channel payloads.
+    await this.auditRepo
+      .append({
+        workspaceId: params.workspaceId,
+        actorUserId: params.userId,
+        actorEmail: params.userEmail,
+        action: 'intelligence.competitor_swipe_analyzed',
+        resourceType: 'toolkit_tool',
+        resourceId: 'yt-viral',
+        ipAddress: params.ipAddress,
+        outcome: 'success',
+        details: {
+          toolId: 'yt-viral',
+          videoCount: result.videoCount,
+          outlierCount: result.outliers.length,
+          skippedChannelCount: result.skippedThinChannels.length,
+          minMultiple: result.minMultiple,
+        },
+      })
+      .catch(() => {});
+
+    return {
+      outliers: result.outliers,
+      skippedThinChannels: result.skippedThinChannels,
+      minMultiple: result.minMultiple,
+      videoCount: result.videoCount,
+      analyzedAt,
     };
   }
 }

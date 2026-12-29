@@ -200,7 +200,7 @@ export const TOOLKIT_TOOLS: readonly ToolkitToolDefinition[] = [
     defaultExtension: '.json',
     inputLabel: 'Collected videos JSON (.json)',
     inputHint: 'Upload a collected.json file.',
-    supportsJson: false,
+    supportsJson: true,
     flags: [
       {
         key: 'min',
@@ -211,8 +211,15 @@ export const TOOLKIT_TOOLS: readonly ToolkitToolDefinition[] = [
         min: 0.1,
         max: 1000,
       },
+      {
+        key: 'json',
+        cliFlag: '--json',
+        label: 'JSON output',
+        type: 'boolean',
+        defaultValue: true,
+      },
     ],
-    example: 'swipe.py collected.json --min 2.0',
+    example: 'swipe.py collected.json --min 1.5 --json',
   },
 ] as const;
 

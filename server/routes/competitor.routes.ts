@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Router, type RequestHandler, type Response } from 'express';
+import express, { Router, type RequestHandler, type Response } from 'express';
 import { AiGatewayError } from '../ai/errors.ts';
 import { getClientIp, type AuthenticatedRequest } from '../auth.ts';
 import { InvalidCompetitorIdentifierError } from '../intelligence/competitor-identifier.ts';
@@ -8,6 +8,10 @@ import {
   CompetitorServiceError,
   type CompetitorService,
 } from '../intelligence/competitor.service.ts';
+import {
+  MAX_SWIPE_PAYLOAD_BYTES,
+  ToolkitSwipeError,
+} from '../toolkit/toolkit.swipe.ts';
 import type { AiProviderId, Locale } from '../types.ts';
 import { YouTubeBaseError } from '../youtube/errors.ts';
 
@@ -49,6 +53,10 @@ function handleCompetitorError(res: Response, error: unknown, fallbackMessage: s
     return;
   }
   if (error instanceof CompetitorServiceError) {
+    sendError(res, error.httpStatus, error.code, error.message);
+    return;
+  }
+  if (error instanceof ToolkitSwipeError) {
     sendError(res, error.httpStatus, error.code, error.message);
     return;
   }
@@ -256,6 +264,70 @@ export function createCompetitorRouter(deps: CompetitorRouterDeps): Router {
         sendOk(res, insights);
       } catch (error) {
         handleCompetitorError(res, error, 'Failed to generate competitor pattern insights.');
+      }
+    },
+  );
+
+  return router;
+}
+
+/**
+ * Phase 8 Part 8 Router mounted at `/api/v1/intelligence/competitor`.
+ * Exposes `POST /swipe-toolkit` backed by the vendored `yt-viral/swipe.py` script.
+ */
+export function createCompetitorSwipeRouter(deps: CompetitorRouterDeps): Router {
+  const router = Router();
+  const requireAuth = deps.requireAuth;
+  const service = deps.service ?? competitorService;
+
+  router.post(
+    '/swipe-toolkit',
+    requireAuth,
+    express.json({ limit: '1.2mb' }),
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? req.body
+          : {}) as Record<string, unknown>;
+
+        if (body.videos === undefined) {
+          sendError(res, 400, 'INVALID_SWIPE_INPUT', 'videos must be a non-empty JSON array.');
+          return;
+        }
+
+        const rawBytes = Buffer.byteLength(JSON.stringify(body), 'utf8');
+        if (rawBytes > MAX_SWIPE_PAYLOAD_BYTES) {
+          sendError(res, 400, 'INVALID_SWIPE_INPUT', 'Request payload exceeds the 1 MB size limit.');
+          return;
+        }
+
+        let min: number | undefined;
+        if (body.min !== undefined && body.min !== null && body.min !== '') {
+          const parsedMin = typeof body.min === 'number' ? body.min : Number(body.min);
+          if (!Number.isFinite(parsedMin) || parsedMin < 0.1 || parsedMin > 1000) {
+            sendError(
+              res,
+              400,
+              'INVALID_SWIPE_INPUT',
+              'min threshold must be a finite number between 0.1 and 1000.',
+            );
+            return;
+          }
+          min = parsedMin;
+        }
+
+        const result = await service.analyzeSwipeWithToolkit({
+          workspaceId: req.session!.workspaceId,
+          userId: req.session!.sub,
+          userEmail: req.session!.email,
+          ipAddress: getClientIp(req),
+          videos: body.videos,
+          min,
+        });
+
+        sendOk(res, result);
+      } catch (error) {
+        handleCompetitorError(res, error, 'Failed to rank outlier videos with toolkit.');
       }
     },
   );

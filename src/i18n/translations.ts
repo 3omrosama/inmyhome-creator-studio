@@ -638,6 +638,32 @@ export interface TranslationDictionary {
       colAvgLikes: string;
       colAvgComments: string;
       statusLabels: Record<string, string>;
+      tabSwipe: string;
+      swipePanelTitle: string;
+      swipePanelHint: string;
+      swipeImportBtn: string;
+      swipeJsonLabel: string;
+      swipeJsonPlaceholder: string;
+      swipeMinLabel: string;
+      swipeAnalyzeBtn: string;
+      swipeAnalyzing: string;
+      swipeInvalidJson: string;
+      swipeOutliersTitle: string;
+      swipeNoOutliers: string;
+      swipeColTitle: string;
+      swipeColChannel: string;
+      swipeColMultiple: string;
+      swipeColViewsVsMedian: string;
+      swipeColFormula: string;
+      swipeColLink: string;
+      swipeSkippedTitle: string;
+      swipeSkippedHint: string;
+      swipeVideosUnit: string;
+      swipeOpenVideo: string;
+      swipeToolkitUnavailableTitle: string;
+      swipeToolkitUnavailableHint: string;
+      swipeSummaryVideos: string;
+      swipeSummaryOutliers: string;
     };
   };
   phase5: {
@@ -1874,6 +1900,35 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           SYNC_ERROR: 'Sync Error',
           NOT_FOUND: 'Not Found',
         },
+        tabSwipe: 'Viral Outliers (Swipe)',
+        swipePanelTitle: 'Viral Outlier Ranker (yt-viral)',
+        swipePanelHint:
+          'Paste or import a collected.json array of videos (max 500 videos, 1 MB). Channels with fewer than 4 videos are skipped instead of ranked on noise.',
+        swipeImportBtn: 'Import JSON file',
+        swipeJsonLabel: 'Collected videos JSON',
+        swipeJsonPlaceholder:
+          '[{"channel": "Channel A", "title": "How I Built It", "views": 412000, "url": "https://youtube.com/watch?v=...", "duration": 613}]',
+        swipeMinLabel: 'Min multiple',
+        swipeAnalyzeBtn: 'Rank Outliers',
+        swipeAnalyzing: 'Ranking...',
+        swipeInvalidJson: 'Input must be a valid JSON array of video objects.',
+        swipeOutliersTitle: 'Ranked Outlier Videos',
+        swipeNoOutliers: 'No videos exceeded the selected channel-median multiple.',
+        swipeColTitle: 'Video Title',
+        swipeColChannel: 'Channel',
+        swipeColMultiple: 'Multiple',
+        swipeColViewsVsMedian: 'Views / Median',
+        swipeColFormula: 'Formula',
+        swipeColLink: 'Link',
+        swipeSkippedTitle: 'Skipped thin channels (< 4 videos)',
+        swipeSkippedHint: 'Excluded from outlier ranking to avoid noisy channel medians:',
+        swipeVideosUnit: 'videos',
+        swipeOpenVideo: 'Open',
+        swipeToolkitUnavailableTitle: 'Toolkit unavailable on this server',
+        swipeToolkitUnavailableHint:
+          'The vendored yt-viral script (swipe.py) is not installed on this server. Your watchlist and public comparison tabs remain fully available.',
+        swipeSummaryVideos: 'Videos analyzed',
+        swipeSummaryOutliers: 'Outliers found',
       },
     },
     phase5: {
@@ -3170,6 +3225,35 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           SYNC_ERROR: 'خطأ مزامنة',
           NOT_FOUND: 'غير موجود',
         },
+        tabSwipe: 'الفيديوهات الاستثنائية (Swipe)',
+        swipePanelTitle: 'ترتيب الفيديوهات الاستثنائية (yt-viral)',
+        swipePanelHint:
+          'الصق أو استورد مصفوفة JSON لقائمة الفيديوهات المجمّعة (بحد أقصى 500 فيديو و1 ميجابايت). يتم استبعاد القنوات التي تضم أقل من 4 فيديوهات لتجنّب النتائج المضلِّلة.',
+        swipeImportBtn: 'استيراد ملف JSON',
+        swipeJsonLabel: 'بيانات الفيديوهات بصيغة JSON',
+        swipeJsonPlaceholder:
+          '[{"channel": "Channel A", "title": "How I Built It", "views": 412000, "url": "https://youtube.com/watch?v=...", "duration": 613}]',
+        swipeMinLabel: 'أدنى مضاعف',
+        swipeAnalyzeBtn: 'ترتيب النتائج الاستثنائية',
+        swipeAnalyzing: 'جارٍ الترتيب...',
+        swipeInvalidJson: 'يجب أن يكون الإدخال مصفوفة JSON صالحة من عناصر الفيديو.',
+        swipeOutliersTitle: 'الفيديوهات الاستثنائية المرتّبة',
+        swipeNoOutliers: 'لم يتجاوز أي فيديو المضاعف المحدد مقارنة بوسيط قناته.',
+        swipeColTitle: 'عنوان الفيديو',
+        swipeColChannel: 'القناة',
+        swipeColMultiple: 'المضاعف',
+        swipeColViewsVsMedian: 'المشاهدات / الوسيط',
+        swipeColFormula: 'الصيغة',
+        swipeColLink: 'الرابط',
+        swipeSkippedTitle: 'قنوات مستبعدة لقلّة البيانات (أقل من 4 فيديوهات)',
+        swipeSkippedHint: 'تم استبعادها من الترتيب لتفادي تشوّه وسيط القناة:',
+        swipeVideosUnit: 'فيديوهات',
+        swipeOpenVideo: 'فتح',
+        swipeToolkitUnavailableTitle: 'الأداة غير متوفرة على هذا الخادم',
+        swipeToolkitUnavailableHint:
+          'سكربت yt-viral (swipe.py) غير مثبّت حالياً على هذا الخادم. تظل قائمة المتابعة والمقارنة العامة متاحة بالكامل.',
+        swipeSummaryVideos: 'الفيديوهات المحلَّلة',
+        swipeSummaryOutliers: 'الفيديوهات الاستثنائية',
       },
     },
     phase5: {

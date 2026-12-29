@@ -831,6 +831,37 @@ export interface CompetitorAiInsightsDto {
   disclaimer: string;
 }
 
+export interface SwipeVideoInputDto {
+  channel: string;
+  title: string;
+  views: number;
+  url?: string;
+  duration?: number;
+}
+
+export interface SwipeOutlierDto {
+  channel: string;
+  title: string;
+  views: number;
+  median: number;
+  multiple: number;
+  formula: string | null;
+  url: string | null;
+}
+
+export interface SwipeSkippedChannelDto {
+  channel: string;
+  count: number;
+}
+
+export interface SwipeAnalysisResultDto {
+  outliers: SwipeOutlierDto[];
+  skippedThinChannels: SwipeSkippedChannelDto[];
+  minMultiple: number;
+  videoCount: number;
+  analyzedAt: string;
+}
+
 // ==============================================================================
 // Phase 5 — Video Processing, Chapters Generator & Shorts Discovery DTOs
 // ==============================================================================
