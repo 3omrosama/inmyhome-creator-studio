@@ -22,6 +22,7 @@ export const MODULE_PATHS: Record<ModuleId, string> = {
   'approval-management': '/governance/approvals',
   'ai-provider-settings': '/settings/ai',
   'application-settings': '/settings/app',
+  toolkit: '/toolkit',
 };
 
 const PATH_TO_MODULE = new Map<string, ModuleId>(

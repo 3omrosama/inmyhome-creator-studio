@@ -13,11 +13,12 @@ import { TRANSLATIONS } from '../src/i18n/translations.ts';
 
 describe('Phase 7 — Final Platform Completion (21/21 Modules) & Hardening Verification', () => {
   it('registers exactly 21 unique platform modules with 21/21 implemented and 0 planned', () => {
-    expect(MODULE_REGISTRY).toHaveLength(21);
-    const uniqueIds = new Set(MODULE_REGISTRY.map((m) => m.id));
+    const coreModules = MODULE_REGISTRY.filter((m) => m.id !== 'toolkit');
+    expect(coreModules).toHaveLength(21);
+    const uniqueIds = new Set(coreModules.map((m) => m.id));
     expect(uniqueIds.size).toBe(21);
 
-    const planned = MODULE_REGISTRY.filter((m) => m.status !== 'implemented');
+    const planned = coreModules.filter((m) => m.status !== 'implemented');
     expect(planned).toHaveLength(0);
 
     const studio = MODULE_REGISTRY.find((m) => m.id === 'ai-content-studio');

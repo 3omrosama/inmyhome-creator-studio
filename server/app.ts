@@ -80,6 +80,7 @@ import { ShortsService } from './shorts/shorts.service.ts';
 import { createPublishingRouter } from './routes/publishing.routes.ts';
 import { PublishingService, publishingService } from './publishing/publishing.service.ts';
 import { createContentStudioRouter } from './routes/content-studio.routes.ts';
+import { createToolkitRouter, type ToolkitRouterDeps } from './routes/toolkit.routes.ts';
 import { ContentStudioService, contentStudioService } from './studio/content-studio.service.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
 import { youtubeOAuthService, type YouTubeOAuthService } from './youtube/oauth.service.ts';
@@ -128,6 +129,7 @@ export interface AppDependencies {
   shortsService?: ShortsService;
   publishingService?: PublishingService;
   contentStudioService?: ContentStudioService;
+  toolkitDeps?: Partial<Omit<ToolkitRouterDeps, 'requireAuth'>>;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
   rateLimiter?: typeof consumeRateLimit;
@@ -250,6 +252,7 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
   app.use((req, res, next) => {
     if (
       req.path === '/api/v1/ai/thumbnails/analyze' ||
+      req.path === '/api/v1/toolkit/run' ||
       (req.path === '/api/v1/media/assets' && req.method === 'POST')
     ) {
       next();
@@ -1046,6 +1049,18 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
       requireAuth,
       service: contentStudioSvc,
       rateLimiter: authDeps.rateLimiter,
+    }),
+  );
+
+  // ============================================================================
+  // Phase 8: Toolkit Bridge (vendored youtube-agent-skill tools & prompts)
+  // ============================================================================
+  app.use(
+    '/api/v1/toolkit',
+    createToolkitRouter({
+      requireAuth,
+      auditRepo: authDeps.auditRepo,
+      ...overrides.toolkitDeps,
     }),
   );
 

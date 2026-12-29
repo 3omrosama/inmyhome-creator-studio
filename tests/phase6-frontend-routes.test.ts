@@ -5,7 +5,9 @@ import { TRANSLATIONS } from '../src/i18n/translations.ts';
 
 describe('Phase 6 — Frontend Routes, Module Registry & Bilingual Safety Notices', () => {
   it('marks Phase 6 modules (11, 16, 17) as implemented with 21 total implemented modules through Phase 7', () => {
-    const implemented = MODULE_REGISTRY.filter((m) => m.status === 'implemented');
+    const implemented = MODULE_REGISTRY.filter(
+      (m) => m.id !== 'toolkit' && m.status === 'implemented',
+    );
     expect(implemented).toHaveLength(21);
 
     for (const id of ['content-calendar', 'publishing-workflow', 'approval-management']) {

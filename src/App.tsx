@@ -44,6 +44,7 @@ import { PublishingWorkspaceView } from './views/PublishingWorkspaceView';
 import { ApprovalCenterView } from './views/ApprovalCenterView';
 import { PublishingCalendarView } from './views/PublishingCalendarView';
 import { ContentStudioView } from './views/ContentStudioView';
+import { ToolkitView } from './views/ToolkitView';
 
 const UI_THEME_PREF_KEY = 'nds_ui_theme';
 const UI_LOCALE_PREF_KEY = 'nds_ui_locale';
@@ -551,6 +552,8 @@ export default function App() {
         return (
           <ApplicationSettingsView locale={locale} onSettingsSaved={handleSettingsSaved} />
         );
+      case 'toolkit':
+        return <ToolkitView locale={locale} />;
       default:
         return (
           <PlannedModuleView

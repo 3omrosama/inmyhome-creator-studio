@@ -1,0 +1,69 @@
+# Phase 8 — Toolkit Bridge (`youtube-agent-skill`)
+
+This document describes how NDS Creator Studio integrates and executes the unmodified MIT-licensed [`jakeschincariol/youtube-agent-skill`](https://github.com/jakeschincariol/youtube-agent-skill) toolkit alongside its existing modules.
+
+## 1. Vendored Repository & Pinned Commit
+
+- **Upstream repository:** `https://github.com/jakeschincariol/youtube-agent-skill`
+- **License:** MIT (preserved in `/opt/yt-skill/LICENSE` alongside `README.md`)
+- **Pinned commit (`TOOLKIT_COMMIT`):** `a2feb2104981a375ffd4f87ee04f4f5344ac43c6`
+- **Runtime location (`TOOLKIT_ROOT`):** `/opt/yt-skill`
+
+The toolkit is cloned during the Docker image build at the pinned commit, its `.git` directory is stripped, and permissions are set to `a+rX` (owned by `root`, read-only to the unprivileged `nds` runtime user). No upstream files are modified.
+
+## 2. Why Python 3 Is Installed Only in `runner`
+
+All six toolkit scripts use only the Python 3.10+ standard library (zero pip packages). Installing `python3` and `git` strictly inside the `runner` stage of `Dockerfile`:
+
+- Enables direct execution of the six whitelisted Python tools from the Node.js API server.
+- Keeps the `worker-media` stage and all other containers completely untouched.
+- Avoids bundling unnecessary Python packages or mutating any media-processing runtime.
+
+## 3. Tool Registry Contract
+
+Only the six tools defined statically in `server/toolkit/toolkit.registry.ts` can be executed:
+
+| Tool ID | Script | Input Mode | Accepted Extensions | Allowed Flags |
+| --- | --- | --- | --- | --- |
+| `yt-chapters` | `skills/yt-chapters/chapters.py` | `file` | `.srt`, `.vtt`, `.json` | `--target` (int 1–100), `--json` (bool) |
+| `yt-edit` | `skills/yt-edit/deadair.py` | `file` | `.srt`, `.vtt`, `.json` | `--floor` (number 0.05–30), `--json` (bool) |
+| `yt-package` | `skills/yt-package/title.py` | `text_or_flags` | `.txt` | `--title` (string ≤ 300), `--thumb` (string ≤ 200) |
+| `yt-retention` | `skills/yt-retention/retention.py` | `file` | `.csv` | `--duration` (int 1–86400), `--json` (bool) |
+| `yt-script` | `skills/yt-script/hookscore.py` | `text_or_flags` | `.txt` | `--hook` (string ≤ 1000) |
+| `yt-viral` | `skills/yt-viral/swipe.py` | `file` | `.json` | `--min` (number 0.1–1000) |
+
+> **Intentional exclusion:** `--transcript` on `yt-retention` is deliberately omitted from the registry because it expects a server-side file path, and the Toolkit Bridge never accepts user-supplied paths.
+
+## 4. API Routes
+
+All routes are mounted behind `requireAuth` at `/api/v1/toolkit`:
+
+- `GET /api/v1/toolkit/tools` — returns `{ available, tools }` from the static registry.
+- `GET /api/v1/toolkit/skills` — lists the 11 `SKILL.md` skills (`id`, `name`, `description`, `hasTool`, `toolId`). Returns `503 TOOLKIT_NOT_INSTALLED` when the toolkit directory is absent.
+- `GET /api/v1/toolkit/skills/:id` — returns `{ skill }` including full verbatim `SKILL.md` body. Rejects malformed IDs with `400`, missing skills with `404`, and missing toolkit installs with `503`.
+- `POST /api/v1/toolkit/run` — validates `{ toolId, text?, filename?, flags? }` (scoped 3 MB JSON body limit; 2 MB max input content), executes the whitelisted script, logs metadata-only audit event `toolkit.tool_executed`, and returns `{ exitCode, stdout, stderr, timedOut, json }`.
+
+Existing endpoints (including `/api/v1/system/overview`) and database migrations remain unchanged.
+
+## 5. Security Controls
+
+- **Static whitelist:** Only the six script paths in `TOOLKIT_TOOLS` may run. Unknown tool IDs, flags, out-of-range values, oversized payloads, and disallowed extensions are rejected with `400`.
+- **Path confinement:** `resolveToolkitScript()` resolves scripts strictly inside `TOOLKIT_ROOT` and rejects traversal attempts.
+- **No shell invocation:** `child_process.spawn('python3', argv, { cwd: skillDir, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })`. Setting `cwd` to the skill directory allows sibling imports (e.g., `chapters.py` and `retention.py` importing `deadair.py`).
+- **Ephemeral temp files:** Uploaded/pasted text is written to `os.tmpdir()/nds-yt-<uuid><ext>` with mode `0o600` using a fixed extension from `acceptedExtensions`, and unconditionally unlinked in `finally`.
+- **Resource limits:** 60-second hard timeout (`SIGKILL`) and 1 MB caps on both `stdout` and `stderr`.
+- **Read-only vendored code:** `/opt/yt-skill` is owned by `root` and read-only to `USER nds`.
+- **Audit hygiene:** Every `/run` call records `toolId`, `exitCode`, `timedOut`, and `durationMs` via `auditRepository.append`. User input text and file contents are **never** logged.
+
+## 6. How to Bump the Pinned Commit
+
+1. Choose the desired verified commit SHA in `https://github.com/jakeschincariol/youtube-agent-skill`.
+2. Update `ARG TOOLKIT_COMMIT=<new-sha>` in `Dockerfile` (or override at build time with `docker build --build-arg TOOLKIT_COMMIT=<new-sha> .`).
+3. Verify script paths, CLI flags, and `SKILL.md` frontmatter match `server/toolkit/toolkit.registry.ts`, then rebuild the image and run `tests/phase8-toolkit.test.ts`.
+
+## 7. Deliberately Not Done Yet
+
+- **No "Run with AI" button in the Skills panel:** The repository has no generic AI completion endpoint that accepts an arbitrary skill prompt as a system instruction plus user input (`POST /api/v1/ai/verify-prompt` in `server/app.ts` is strictly capped at 2,000 characters and exposes no system-instruction slot). The Skills panel displays each `SKILL.md` verbatim with a Copy button only.
+- **Existing modules unchanged:** Core modules (`chapters-generator`, `script-writer`, `title-thumbnail`, `audience-retention`, etc.) continue to use their existing services rather than routing through `/api/v1/toolkit/run`.
+- **No `--transcript` flag on `yt-retention`:** Excluded so the API never accepts caller-controlled filesystem paths.
+- **No YouTube API calls or external publishing:** Everything executes locally on user-supplied inputs.

@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Terminal,
   UploadCloud,
   Youtube,
   type LucideIcon,
@@ -500,6 +501,32 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     capabilities: { en: [], ar: [] },
     dependencies: { en: [], ar: [] },
     externalCredentials: { en: [], ar: [] },
+  },
+  {
+    id: 'toolkit',
+    number: 20,
+    domain: 'system',
+    icon: Terminal,
+    status: 'implemented',
+    phase: 8,
+    capabilities: {
+      en: [
+        'Execute the 6 stdlib-only Python tools from the vendored youtube-agent-skill toolkit',
+        'Browse and copy all 11 unmodified SKILL.md prompt files',
+      ],
+      ar: [
+        'تشغيل أدوات Python الست الأصلية من حزمة youtube-agent-skill المدمجة',
+        'استعراض ونسخ ملفات الأوامر SKILL.md الأحد عشر الأصلية',
+      ],
+    },
+    dependencies: {
+      en: ['Vendored youtube-agent-skill at TOOLKIT_ROOT', 'Python 3.10+ standard library runtime'],
+      ar: ['حزمة youtube-agent-skill المدمجة في TOOLKIT_ROOT', 'بيئة Python 3.10+ بالمكتبة القياسية'],
+    },
+    externalCredentials: {
+      en: ['None required — executes locally in read-only mode'],
+      ar: ['لا يتطلب بيانات خارجية — يعمل محلياً بوضع القراءة فقط'],
+    },
   },
 ];
 

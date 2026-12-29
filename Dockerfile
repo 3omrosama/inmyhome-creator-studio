@@ -18,8 +18,16 @@ FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates wget \
+  && apt-get install -y --no-install-recommends openssl ca-certificates wget python3 git \
   && rm -rf /var/lib/apt/lists/*
+
+ARG TOOLKIT_COMMIT=a2feb2104981a375ffd4f87ee04f4f5344ac43c6
+ENV TOOLKIT_ROOT=/opt/yt-skill
+
+RUN git clone https://github.com/jakeschincariol/youtube-agent-skill /opt/yt-skill \
+  && git -C /opt/yt-skill checkout "$TOOLKIT_COMMIT" \
+  && rm -rf /opt/yt-skill/.git \
+  && chmod -R a+rX /opt/yt-skill
 
 ENV NODE_ENV=production
 ENV PORT=3000

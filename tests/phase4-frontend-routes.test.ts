@@ -55,7 +55,9 @@ describe('Phase 4 — Frontend Routes, Bilingual i18n & Module Registry Integrit
     expect(retention?.status).toBe('implemented');
     expect(competitors?.status).toBe('implemented');
 
-    const implementedCount = MODULE_REGISTRY.filter((m) => m.status === 'implemented').length;
+    const implementedCount = MODULE_REGISTRY.filter(
+      (m) => m.id !== 'toolkit' && m.status === 'implemented',
+    ).length;
     expect(implementedCount).toBe(21);
   });
 

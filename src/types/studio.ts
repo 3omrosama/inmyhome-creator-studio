@@ -33,7 +33,8 @@ export type ModuleId =
   | 'publishing-workflow'
   | 'approval-management'
   | 'ai-provider-settings'
-  | 'application-settings';
+  | 'application-settings'
+  | 'toolkit';
 
 export type DomainId =
   | 'overview'

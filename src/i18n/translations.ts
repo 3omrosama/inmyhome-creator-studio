@@ -959,6 +959,49 @@ export interface TranslationDictionary {
     modalCreateTitle: string;
     confirmDeleteProject: string;
   };
+  toolkit: {
+    heading: string;
+    subheading: string;
+    tabTools: string;
+    tabSkills: string;
+    notInstalledTitle: string;
+    notInstalledBody: string;
+    loadingTools: string;
+    loadingSkills: string;
+    selectFile: string;
+    fileSelected: string;
+    clearFile: string;
+    fileTooLarge: string;
+    fileReadError: string;
+    textInputLabel: string;
+    textInputPlaceholder: string;
+    flagsLabel: string;
+    runBtn: string;
+    runningBtn: string;
+    outputTitle: string;
+    parsedJsonLabel: string;
+    rawStdoutLabel: string;
+    stderrLabel: string;
+    exitCodeLabel: string;
+    timedOutBanner: string;
+    noOutputYet: string;
+    runFailed: string;
+    runSucceeded: string;
+    exampleLabel: string;
+    acceptedFormatsLabel: string;
+    skillsListTitle: string;
+    skillsCountLabel: string;
+    skillDetailPlaceholder: string;
+    copyPrompt: string;
+    copiedPrompt: string;
+    hasToolBadge: string;
+    promptOnlyBadge: string;
+    promptDisplayNote: string;
+    skillsLoadError: string;
+    skillDetailError: string;
+    toolLabels: Record<string, { label: string; description: string; inputLabel: string; inputHint: string }>;
+    flagLabels: Record<string, string>;
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
@@ -1102,6 +1145,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       'application-settings': {
         title: 'Application Settings',
         shortDesc: 'Workspace preferences, security invariants, externalized environment readiness, and immutable audit logs.',
+      },
+      toolkit: {
+        title: 'Toolkit Bridge',
+        shortDesc: 'Run the original vendored youtube-agent-skill Python tools and browse all 11 SKILL.md prompts.',
       },
     },
     tasks: {
@@ -2118,6 +2165,95 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       modalCreateTitle: 'Start New Content Project',
       confirmDeleteProject: 'Delete this AI Content Studio project and all its variants and job history?',
     },
+    toolkit: {
+      heading: 'Toolkit Bridge',
+      subheading: 'Execute the unmodified youtube-agent-skill Python tools locally and inspect all 11 SKILL.md prompts.',
+      tabTools: 'Python Tools',
+      tabSkills: 'SKILL.md Prompts',
+      notInstalledTitle: 'Toolkit Not Installed on This Server',
+      notInstalledBody: 'The vendored youtube-agent-skill directory (/opt/yt-skill) was not found in this runtime environment. Build and run the production Docker image to enable live tool execution and skill prompt loading.',
+      loadingTools: 'Loading toolkit registry...',
+      loadingSkills: 'Loading skill prompts...',
+      selectFile: 'Choose file',
+      fileSelected: 'Selected file',
+      clearFile: 'Clear',
+      fileTooLarge: 'Selected file exceeds the 2 MB limit.',
+      fileReadError: 'Could not read the selected file.',
+      textInputLabel: 'Input text',
+      textInputPlaceholder: 'Paste your content here (one item per line)...',
+      flagsLabel: 'Options & Flags',
+      runBtn: 'Run Tool',
+      runningBtn: 'Running...',
+      outputTitle: 'Execution Output',
+      parsedJsonLabel: 'Parsed JSON Result',
+      rawStdoutLabel: 'Raw stdout',
+      stderrLabel: 'stderr',
+      exitCodeLabel: 'Exit code',
+      timedOutBanner: 'Execution exceeded the 60-second timeout and was terminated.',
+      noOutputYet: 'Run the tool to inspect JSON output, stdout, or diagnostics here.',
+      runFailed: 'Run failed',
+      runSucceeded: 'Completed',
+      exampleLabel: 'Example',
+      acceptedFormatsLabel: 'Accepted formats',
+      skillsListTitle: 'Skills Library',
+      skillsCountLabel: 'skills',
+      skillDetailPlaceholder: 'Select a skill from the list to inspect its full SKILL.md prompt.',
+      copyPrompt: 'Copy Prompt',
+      copiedPrompt: 'Copied',
+      hasToolBadge: 'Has Python Tool',
+      promptOnlyBadge: 'Prompt Only',
+      promptDisplayNote: 'Displayed verbatim from the vendored SKILL.md file for copying into your preferred workflow.',
+      skillsLoadError: 'Unable to load skills from the toolkit directory.',
+      skillDetailError: 'Unable to load the selected SKILL.md prompt.',
+      toolLabels: {
+        'yt-chapters': {
+          label: 'Chapters Generator',
+          description: 'Generates YouTube chapter timestamps from an SRT, VTT, or Whisper JSON transcript.',
+          inputLabel: 'Transcript file (.srt, .vtt, .json)',
+          inputHint: 'Upload a caption or Whisper JSON transcript file.',
+        },
+        'yt-edit': {
+          label: 'Dead Air Detector',
+          description: 'Finds pauses and dead-air segments in a transcript above the configured floor threshold.',
+          inputLabel: 'Transcript file (.srt, .vtt, .json)',
+          inputHint: 'Upload a caption or JSON transcript file.',
+        },
+        'yt-package': {
+          label: 'Title & Thumbnail Checker',
+          description: 'Checks a single title + thumbnail pairing or a newline-separated list of candidate titles.',
+          inputLabel: 'Candidate titles (one per line, optional when Title is provided)',
+          inputHint: 'Paste multiple titles one per line, or leave empty and enter Title + Thumbnail text below.',
+        },
+        'yt-retention': {
+          label: 'Retention Curve Analyzer',
+          description: 'Analyzes a YouTube Studio audience retention CSV export and surfaces drop-off points.',
+          inputLabel: 'Retention CSV file (.csv)',
+          inputHint: 'Upload a YouTube Studio retention CSV export.',
+        },
+        'yt-script': {
+          label: 'Hook Scorer',
+          description: 'Scores opening hooks for strength and retention potential from a list or a single line.',
+          inputLabel: 'Hooks list (one per line, optional when Single hook is provided)',
+          inputHint: 'Paste one or more hooks per line, or use the Single hook field below.',
+        },
+        'yt-viral': {
+          label: 'Viral Outliers (Swipe)',
+          description: 'Filters collected channel video JSON data for outlier performance above a multiplier.',
+          inputLabel: 'Collected videos JSON (.json)',
+          inputHint: 'Upload a collected.json file.',
+        },
+      },
+      flagLabels: {
+        target: 'Target chapters (--target)',
+        floor: 'Silence floor in seconds (--floor)',
+        title: 'Title (--title)',
+        thumb: 'Thumbnail text (--thumb)',
+        duration: 'Video duration in seconds (--duration)',
+        hook: 'Single hook (--hook)',
+        min: 'Minimum outlier ratio (--min)',
+        json: 'JSON output (--json)',
+      },
+    },
   },
   ar: {
     brand: {
@@ -2259,6 +2395,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       'application-settings': {
         title: 'إعدادات التطبيق',
         shortDesc: 'تفضيلات مساحة العمل، ثوابت الأمان والحوكمة، جاهزية البيئة الخارجية، وسجل التدقيق غير القابل للتعديل.',
+      },
+      toolkit: {
+        title: 'جسر الأدوات (Toolkit)',
+        shortDesc: 'تشغيل أدوات Python الأصلية من حزمة youtube-agent-skill واستعراض ملفات SKILL.md الأحد عشر.',
       },
     },
     tasks: {
@@ -3274,6 +3414,95 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       },
       modalCreateTitle: 'بدء مشروع محتوى جديد',
       confirmDeleteProject: 'هل تريد حذف هذا المشروع مع جميع النسخ البديلة وسجل المهام؟',
+    },
+    toolkit: {
+      heading: 'جسر الأدوات (Toolkit Bridge)',
+      subheading: 'تشغيل أدوات Python الأصلية من حزمة youtube-agent-skill محلياً واستعراض ملفات الأوامر SKILL.md الأحد عشر.',
+      tabTools: 'أدوات Python',
+      tabSkills: 'أوامر SKILL.md',
+      notInstalledTitle: 'الحزمة غير مثبّتة على هذا الخادم',
+      notInstalledBody: 'لم يتم العثور على مجلد youtube-agent-skill المدمج (/opt/yt-skill) في بيئة التشغيل الحالية. قم ببناء وتشغيل صورة Docker للإنتاج لتفعيل الأدوات وتحميل الأوامر.',
+      loadingTools: 'جارٍ تحميل سجل الأدوات...',
+      loadingSkills: 'جارٍ تحميل أوامر المهارات...',
+      selectFile: 'اختيار ملف',
+      fileSelected: 'الملف المحدد',
+      clearFile: 'مسح',
+      fileTooLarge: 'حجم الملف المحدد يتجاوز الحد الأقصى (2 ميجابايت).',
+      fileReadError: 'تعذّر قراءة الملف المحدد.',
+      textInputLabel: 'النص المدخل',
+      textInputPlaceholder: 'الصق المحتوى هنا (عنصر واحد في كل سطر)...',
+      flagsLabel: 'الخيارات والمعاملات',
+      runBtn: 'تشغيل الأداة',
+      runningBtn: 'جارٍ التشغيل...',
+      outputTitle: 'مخرجات التنفيذ',
+      parsedJsonLabel: 'النتيجة بصيغة JSON',
+      rawStdoutLabel: 'المخرج الخام (stdout)',
+      stderrLabel: 'الأخطاء (stderr)',
+      exitCodeLabel: 'رمز الخروج',
+      timedOutBanner: 'تجاوز التنفيذ مهلة 60 ثانية وتم إنهاؤه.',
+      noOutputYet: 'قم بتشغيل الأداة لعرض مخرجات JSON أو stdout أو رسائل الخطأ هنا.',
+      runFailed: 'فشل التشغيل',
+      runSucceeded: 'مكتمل',
+      exampleLabel: 'مثال',
+      acceptedFormatsLabel: 'الامتدادات المقبولة',
+      skillsListTitle: 'مكتبة المهارات',
+      skillsCountLabel: 'مهارة',
+      skillDetailPlaceholder: 'اختر مهارة من القائمة لعرض نص ملف SKILL.md الكامل.',
+      copyPrompt: 'نسخ الأمر',
+      copiedPrompt: 'تم النسخ',
+      hasToolBadge: 'تتضمن أداة Python',
+      promptOnlyBadge: 'نص فقط',
+      promptDisplayNote: 'يُعرض النص حرفياً من ملف SKILL.md المدمج لنسخه واستخدامه مباشرة.',
+      skillsLoadError: 'تعذّر تحميل المهارات من مجلد الحزمة.',
+      skillDetailError: 'تعذّر تحميل ملف SKILL.md للمهارة المحددة.',
+      toolLabels: {
+        'yt-chapters': {
+          label: 'مولّد الفصول الزمنية',
+          description: 'يولّد الطوابع الزمنية لفصول يوتيوب من ملف ترجمة SRT أو VTT أو Whisper JSON.',
+          inputLabel: 'ملف النص (.srt, .vtt, .json)',
+          inputHint: 'ارفع ملف ترجمة أو ملف Whisper JSON.',
+        },
+        'yt-edit': {
+          label: 'كاشف الصمت والفراغات',
+          description: 'يحدد فترات التوقف والصمت في النص التي تتجاوز الحد الأدنى المحدد.',
+          inputLabel: 'ملف النص (.srt, .vtt, .json)',
+          inputHint: 'ارفع ملف ترجمة أو ملف JSON.',
+        },
+        'yt-package': {
+          label: 'فاحص العنوان والصورة المصغرة',
+          description: 'يفحص ثنائي عنوان + نص صورة مصغرة أو قائمة من العناوين المرشحة.',
+          inputLabel: 'العناوين المرشحة (عنوان في كل سطر، اختياري عند إدخال العنوان)',
+          inputHint: 'الصق عدة عناوين في أسطر منفصلة أو أدخل حقلي العنوان ونص الصورة المصغرة أدناه.',
+        },
+        'yt-retention': {
+          label: 'محلّل منحنى الاحتفاظ بالجمهور',
+          description: 'يحلّل ملف CSV لمعدّل الاحتفاظ من YouTube Studio ويستخرج نقاط التراجع.',
+          inputLabel: 'ملف الاحتفاظ (.csv)',
+          inputHint: 'ارفع ملف CSV المصدّر من YouTube Studio.',
+        },
+        'yt-script': {
+          label: 'مقيّم الخطافات الافتتاحية',
+          description: 'يقيّم قوة الخطافات الافتتاحية وقدرتها على إبقاء المشاهد من قائمة أو سطر واحد.',
+          inputLabel: 'قائمة الخطافات (خطاف في كل سطر، اختياري عند إدخال خطاف واحد)',
+          inputHint: 'الصق خطافاً أو أكثر أو استخدم حقل الخطاف الواحد أدناه.',
+        },
+        'yt-viral': {
+          label: 'مكتشف الفيديوهات الاستثنائية (Swipe)',
+          description: 'يصفي بيانات الفيديوهات بصيغة JSON لاستخراج الفيديوهات المتفوقة فوق معامل محدد.',
+          inputLabel: 'ملف بيانات الفيديوهات (.json)',
+          inputHint: 'ارفع ملف collected.json.',
+        },
+      },
+      flagLabels: {
+        target: 'عدد الفصول المستهدف (--target)',
+        floor: 'حد الصمت بالثواني (--floor)',
+        title: 'العنوان (--title)',
+        thumb: 'نص الصورة المصغرة (--thumb)',
+        duration: 'مدة الفيديو بالثواني (--duration)',
+        hook: 'خطاف واحد (--hook)',
+        min: 'أدنى نسبة تفوّق (--min)',
+        json: 'إخراج JSON (--json)',
+      },
     },
   },
 };
