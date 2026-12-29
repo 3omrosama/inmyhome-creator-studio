@@ -331,6 +331,61 @@ enum PublishingCheckStatus {
   NOT_APPLICABLE
 }
 
+// ==============================================================================
+// Phase 7 — AI Content Studio (Module 3) Enums
+// ==============================================================================
+
+enum ContentStudioStatus {
+  IDEA
+  BRIEF_READY
+  GENERATING
+  DRAFT_READY
+  REFINING
+  CONTENT_REVIEW
+  SAVED
+  READY_FOR_PUBLISHING
+  ARCHIVED
+}
+
+enum ContentStudioSectionType {
+  BRIEF_ANALYSIS
+  OUTLINE
+  SCRIPT
+  HOOKS
+  TITLES
+  THUMBNAIL_CONCEPTS
+  SEO
+}
+
+enum ContentStudioOrigin {
+  AI_GENERATED
+  USER_EDITED
+  USER_SELECTED
+  IMPORTED
+}
+
+enum ContentStudioSourceType {
+  TOPIC
+  CONCEPT
+  SCRIPT_DRAFT
+  DRAFT_ITEM
+  COMMENT_INSIGHT
+  ANALYTICS_INSIGHT
+  RETENTION_INSIGHT
+  SHORTS_CANDIDATE
+  CHAPTER_DRAFT
+  TRANSCRIPT
+}
+
+enum ContentStudioJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
 model User {
   id              String            @id @default(uuid())
   email           String            @unique
@@ -354,6 +409,9 @@ model User {
   publishingSchedules       PublishingSchedule[]         @relation("PublishingScheduleCreator")
   publishingScheduleEvents  PublishingScheduleHistory[]  @relation("PublishingScheduleActor")
   publishingPreflightRuns   PublishingPreflightRun[]     @relation("PublishingPreflightActor")
+  studioProjects            ContentStudioProject[]       @relation("StudioProjectCreator")
+  studioEditedSections      ContentStudioSection[]       @relation("StudioSectionEditor")
+  studioGenerationJobs      ContentStudioGenerationJob[] @relation("StudioJobCreator")
 }
 
 model Workspace {
@@ -409,6 +467,11 @@ model Workspace {
   publishingSchedules            PublishingSchedule[]
   publishingScheduleHistory      PublishingScheduleHistory[]
   publishingPreflightRuns        PublishingPreflightRun[]
+  studioProjects                 ContentStudioProject[]
+  studioSections                 ContentStudioSection[]
+  studioVariants                 ContentStudioVariant[]
+  studioSourceRefs               ContentStudioSourceRef[]
+  studioGenerationJobs           ContentStudioGenerationJob[]
 }
 
 model WorkspaceMember {
@@ -609,6 +672,7 @@ model YouTubeChannel {
   commentAnalysisJobs   CommentAnalysisJob[]
   publishingPackages    PublishingPackage[]
   publishingSchedules   PublishingSchedule[]
+  studioProjects        ContentStudioProject[]
 
   @@unique([workspaceId, youtubeChannelId])
   @@index([workspaceId, connectionStatus])
@@ -650,6 +714,7 @@ model YouTubeVideo {
   shortsDiscovery    ShortsDiscoveryJob[]
   shortsCandidates   ShortsCandidate[]
   publishingPackages PublishingPackage[]
+  studioProjects     ContentStudioProject[]
 
   @@unique([workspaceId, youtubeVideoId])
   @@index([workspaceId, channelId, publishedAt(sort: Desc)])
@@ -858,6 +923,7 @@ model MediaAsset {
   shortsRenderOutputs       ShortsRenderJob[]   @relation("ShortsRenderOutputAsset")
   publishingVideoPackages   PublishingPackage[] @relation("PublishingVideoAsset")
   publishingThumbPackages   PublishingPackage[] @relation("PublishingThumbnailAsset")
+  studioProjects            ContentStudioProject[]
 
   @@index([workspaceId, createdAt(sort: Desc)])
   @@index([workspaceId, parentAssetId])
@@ -982,6 +1048,7 @@ model ContentDraft {
   generationRuns       AiGenerationRun[]
   publishingPackages   PublishingPackage[]        @relation("PublishingDraftItem")
   publishingScripts    PublishingPackage[]        @relation("PublishingApprovedScript")
+  studioProjects       ContentStudioProject[]     @relation("StudioLinkedDraft")
 
   @@index([workspaceId, updatedAt(sort: Desc)])
   @@index([workspaceId, type, status])
@@ -1036,6 +1103,7 @@ model AiGenerationRun {
   createdBy        User?                 @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   draft            ContentDraft?         @relation(fields: [draftId], references: [id], onDelete: SetNull)
   usageLog         AiUsageLog?           @relation(fields: [usageLogId], references: [id], onDelete: SetNull)
+  studioVariants   ContentStudioVariant[]
 
   @@index([workspaceId, createdAt(sort: Desc)])
   @@index([workspaceId, generationType, status])
@@ -1368,6 +1436,7 @@ model VideoChapterDraft {
   transcript         VideoTranscript?   @relation(fields: [transcriptId], references: [id], onDelete: SetNull)
   items              VideoChapterItem[]
   publishingPackages PublishingPackage[]
+  studioProjects     ContentStudioProject[]
 
   @@index([workspaceId, youtubeVideoId, updatedAt(sort: Desc)])
   @@index([workspaceId, mediaAssetId, updatedAt(sort: Desc)])
@@ -1454,6 +1523,7 @@ model ShortsCandidate {
   outputAsset          MediaAsset?           @relation("ShortsOutputAsset", fields: [outputAssetId], references: [id], onDelete: SetNull)
   renderJobs           ShortsRenderJob[]
   publishingPackages   PublishingPackage[]
+  studioProjects       ContentStudioProject[]
 
   @@index([workspaceId, youtubeVideoId, createdAt(sort: Desc)])
   @@index([workspaceId, sourceAssetId, createdAt(sort: Desc)])
@@ -1547,6 +1617,7 @@ model PublishingPackage {
   approvals                PublishingApprovalDecision[]
   schedules                PublishingSchedule[]
   preflightRuns            PublishingPreflightRun[]
+  studioProjects           ContentStudioProject[]     @relation("StudioLinkedPublishingPackage")
 
   @@index([workspaceId, status, updatedAt(sort: Desc)])
   @@index([workspaceId, targetChannelId])
@@ -1692,4 +1763,152 @@ model PublishingPreflightCheck {
   run              PublishingPreflightRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@index([runId, checkId])
+}
+
+// ==============================================================================
+// Phase 7 — AI Content Studio (Module 3) Models
+// Orchestrates existing Phase 2–6 entities without duplicating them.
+// ==============================================================================
+
+model ContentStudioProject {
+  id                       String                       @id @default(uuid())
+  workspaceId              String
+  title                    String
+  status                   ContentStudioStatus          @default(IDEA)
+  version                  Int                          @default(1)
+  language                 LocaleCode                   @default(en)
+  contentFormat            String                       @default("educational")
+  contentDigest            String
+  briefJson                Json
+  outlineJson              Json?
+  linkedChannelId          String?
+  linkedVideoId            String?
+  linkedDraftId            String?
+  linkedDraftVersion       Int?
+  linkedPublishingPackageId String?
+  linkedChapterDraftId     String?
+  linkedShortsCandidateId  String?
+  linkedMediaAssetId       String?
+  createdByUserId          String
+  archivedAt               DateTime?
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+
+  workspace                Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy                User                         @relation("StudioProjectCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  linkedChannel            YouTubeChannel?              @relation(fields: [linkedChannelId], references: [id], onDelete: SetNull)
+  linkedVideo              YouTubeVideo?                @relation(fields: [linkedVideoId], references: [id], onDelete: SetNull)
+  linkedDraft              ContentDraft?                @relation("StudioLinkedDraft", fields: [linkedDraftId], references: [id], onDelete: SetNull)
+  linkedPublishingPackage  PublishingPackage?           @relation("StudioLinkedPublishingPackage", fields: [linkedPublishingPackageId], references: [id], onDelete: SetNull)
+  linkedChapterDraft       VideoChapterDraft?           @relation(fields: [linkedChapterDraftId], references: [id], onDelete: SetNull)
+  linkedShortsCandidate    ShortsCandidate?             @relation(fields: [linkedShortsCandidateId], references: [id], onDelete: SetNull)
+  linkedMediaAsset         MediaAsset?                  @relation(fields: [linkedMediaAssetId], references: [id], onDelete: SetNull)
+  sections                 ContentStudioSection[]
+  variants                 ContentStudioVariant[]
+  sources                  ContentStudioSourceRef[]
+  jobs                     ContentStudioGenerationJob[]
+
+  @@index([workspaceId, status, updatedAt(sort: Desc)])
+  @@index([workspaceId, language, updatedAt(sort: Desc)])
+  @@index([workspaceId, linkedChannelId])
+  @@index([workspaceId, linkedPublishingPackageId])
+}
+
+model ContentStudioSection {
+  id                 String                   @id @default(uuid())
+  workspaceId        String
+  projectId          String
+  sectionType        ContentStudioSectionType
+  version            Int                      @default(1)
+  origin             ContentStudioOrigin      @default(AI_GENERATED)
+  contentJson        Json
+  selectedVariantId  String?
+  lastEditedByUserId String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  workspace          Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project            ContentStudioProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  lastEditedBy       User?                    @relation("StudioSectionEditor", fields: [lastEditedByUserId], references: [id], onDelete: SetNull)
+  variants           ContentStudioVariant[]
+
+  @@unique([projectId, sectionType])
+  @@index([workspaceId, projectId])
+}
+
+model ContentStudioVariant {
+  id               String                   @id @default(uuid())
+  workspaceId      String
+  projectId        String
+  sectionId        String
+  sectionType      ContentStudioSectionType
+  variantNumber    Int
+  origin           ContentStudioOrigin      @default(AI_GENERATED)
+  label            String?
+  contentJson      Json
+  generationRunId  String?
+  providerId       String?
+  model            String?
+  inputTokens      Int?
+  outputTokens     Int?
+  totalTokens      Int?
+  estimatedCostUsd Float?
+  changeSummary    String?
+  createdByUserId  String?
+  createdAt        DateTime                 @default(now())
+
+  workspace        Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project          ContentStudioProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  section          ContentStudioSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  generationRun    AiGenerationRun?         @relation(fields: [generationRunId], references: [id], onDelete: SetNull)
+
+  @@unique([sectionId, variantNumber])
+  @@index([workspaceId, projectId, createdAt(sort: Desc)])
+  @@index([sectionId, createdAt(sort: Desc)])
+}
+
+model ContentStudioSourceRef {
+  id           String                  @id @default(uuid())
+  workspaceId  String
+  projectId    String
+  sourceType   ContentStudioSourceType
+  refId        String?
+  label        String
+  snapshotJson Json?
+  createdAt    DateTime                @default(now())
+
+  workspace    Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project      ContentStudioProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId])
+  @@index([projectId, sourceType])
+}
+
+model ContentStudioGenerationJob {
+  id               String                 @id @default(uuid())
+  workspaceId      String
+  projectId        String
+  requestedByUserId String
+  jobKind          String
+  taskTypes        String[]
+  dedupeKey        String?
+  status           ContentStudioJobStatus @default(QUEUED)
+  progressPct      Int                    @default(0)
+  currentTask      String?
+  stepsJson        Json
+  queueJobId       String?
+  errorCategory    String?
+  errorMessageSafe String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  workspace        Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project          ContentStudioProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requestedBy      User                   @relation("StudioJobCreator", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, projectId, createdAt(sort: Desc)])
+  @@index([dedupeKey, status])
 }

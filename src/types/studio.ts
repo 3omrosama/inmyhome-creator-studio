@@ -1602,3 +1602,258 @@ export interface PublishingExportResult {
   content: string;
   externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
 }
+
+// ==============================================================================
+// Phase 7 — AI Content Studio (Unified Creation Workspace)
+// ==============================================================================
+
+export type ContentStudioStatus =
+  | 'IDEA'
+  | 'BRIEF_READY'
+  | 'GENERATING'
+  | 'DRAFT_READY'
+  | 'REFINING'
+  | 'CONTENT_REVIEW'
+  | 'SAVED'
+  | 'READY_FOR_PUBLISHING'
+  | 'ARCHIVED';
+
+export type ContentStudioSectionType =
+  | 'BRIEF_ANALYSIS'
+  | 'OUTLINE'
+  | 'SCRIPT'
+  | 'HOOKS'
+  | 'TITLES'
+  | 'THUMBNAIL_CONCEPTS'
+  | 'SEO';
+
+export type ContentStudioTaskType =
+  | 'brief_analysis'
+  | 'outline'
+  | 'script'
+  | 'hooks'
+  | 'titles'
+  | 'thumbnail_concepts'
+  | 'seo';
+
+export type ContentStudioOrigin = 'AI_GENERATED' | 'USER_EDITED' | 'USER_SELECTED' | 'IMPORTED';
+
+export type ContentStudioSourceType =
+  | 'TOPIC'
+  | 'CONCEPT'
+  | 'SCRIPT_DRAFT'
+  | 'DRAFT_ITEM'
+  | 'COMMENT_INSIGHT'
+  | 'ANALYTICS_INSIGHT'
+  | 'RETENTION_INSIGHT'
+  | 'SHORTS_CANDIDATE'
+  | 'CHAPTER_DRAFT'
+  | 'TRANSCRIPT';
+
+export type ContentStudioJobStatus =
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export interface ContentStudioBrief {
+  contentIdea: string;
+  workingTitle: string;
+  mainTopic: string;
+  intendedAudience: string;
+  audienceLevel: 'beginner' | 'intermediate' | 'advanced' | 'all';
+  primaryObjective: string;
+  desiredOutcome: string;
+  keyMessage: string;
+  contentFormat: string;
+  estimatedDuration: string;
+  tone: string;
+  language: Locale;
+  primaryKeywords: string[];
+  secondaryKeywords: string[];
+  supportingPoints: string[];
+  excludedTopics: string[];
+  referenceNotes: string;
+  userInstructions: string;
+}
+
+export interface ContentStudioOutlineItem {
+  id: string;
+  kind: 'intro' | 'section' | 'transition' | 'conclusion' | 'cta';
+  heading: string;
+  summary: string;
+  supportingPoints: string[];
+  estimatedSeconds?: number | null;
+}
+
+export interface ContentStudioThumbnailConcept {
+  id: string;
+  conceptTitle: string;
+  overlayText: string;
+  visualDirection: string;
+  composition: string;
+  contrastNote: string;
+  alignmentNote: string;
+}
+
+export interface ContentStudioSourceRef {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  sourceType: ContentStudioSourceType;
+  refId: string | null;
+  label: string;
+  snapshotJson: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ContentStudioVariant {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  sectionId: string;
+  sectionType: ContentStudioSectionType;
+  variantNumber: number;
+  origin: ContentStudioOrigin;
+  label: string | null;
+  contentJson: Record<string, unknown>;
+  generationRunId: string | null;
+  providerId: string | null;
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCostUsd: number | null;
+  changeSummary: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+}
+
+export interface ContentStudioSection {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  sectionType: ContentStudioSectionType;
+  version: number;
+  origin: ContentStudioOrigin;
+  contentJson: Record<string, unknown>;
+  selectedVariantId: string | null;
+  lastEditedByUserId: string | null;
+  variantCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContentStudioJobStep {
+  taskType: ContentStudioTaskType;
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED';
+  startedAt: string | null;
+  completedAt: string | null;
+  variantId: string | null;
+  providerId: string | null;
+  model: string | null;
+  errorCategory: string | null;
+  errorMessageSafe: string | null;
+}
+
+export interface ContentStudioGenerationJob {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  requestedByUserId: string;
+  jobKind: string;
+  taskTypes: ContentStudioTaskType[];
+  status: ContentStudioJobStatus;
+  progressPct: number;
+  currentTask: ContentStudioTaskType | null;
+  steps: ContentStudioJobStep[];
+  queueJobId: string | null;
+  errorCategory: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContentStudioProject {
+  id: string;
+  workspaceId: string;
+  title: string;
+  status: ContentStudioStatus;
+  version: number;
+  language: Locale;
+  contentFormat: string;
+  contentDigest: string;
+  brief: ContentStudioBrief;
+  outline: ContentStudioOutlineItem[] | null;
+  linkedChannelId: string | null;
+  linkedVideoId: string | null;
+  linkedDraftId: string | null;
+  linkedDraftVersion: number | null;
+  linkedPublishingPackageId: string | null;
+  linkedChapterDraftId: string | null;
+  linkedShortsCandidateId: string | null;
+  linkedMediaAssetId: string | null;
+  createdByUserId: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sectionCount?: number;
+  sourceCount?: number;
+}
+
+export interface ContentStudioAssembly {
+  projectId: string;
+  projectVersion: number;
+  title: string;
+  language: Locale;
+  contentFormat: string;
+  status: ContentStudioStatus;
+  selectedTitle: string | null;
+  selectedHook: string | null;
+  script: Record<string, unknown> | null;
+  description: string | null;
+  tags: string[];
+  hashtags: string[];
+  thumbnailConcept: ContentStudioThumbnailConcept | null;
+  outline: ContentStudioOutlineItem[] | null;
+  chapterDraftId: string | null;
+  shortsCandidateId: string | null;
+  mediaAssetId: string | null;
+  linkedChannelId: string | null;
+  linkedDraftId: string | null;
+  linkedDraftVersion: number | null;
+  linkedPublishingPackageId: string | null;
+  sources: ContentStudioSourceRef[];
+  sectionStatuses: Array<{
+    sectionType: ContentStudioSectionType;
+    present: boolean;
+    origin: ContentStudioOrigin | null;
+    version: number | null;
+  }>;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+}
+
+export interface ContentStudioUsageSummary {
+  projectId: string;
+  totalRuns: number;
+  runsWithTokenData: number;
+  totalInputTokens: number | null;
+  totalOutputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCostUsd: number | null;
+  byTask: Array<{
+    sectionType: ContentStudioSectionType;
+    variantCount: number;
+    totalTokens: number | null;
+    estimatedCostUsd: number | null;
+    providers: string[];
+    models: string[];
+  }>;
+  costNotice: string;
+}
+

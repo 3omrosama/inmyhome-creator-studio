@@ -1294,3 +1294,281 @@ export interface PublishingExportResultDto {
   content: string;
   externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
 }
+
+// ============================================================================
+// Phase 7: AI Content Studio (Module 3) Types
+// ============================================================================
+
+export type ContentStudioStatusDto =
+  | 'IDEA'
+  | 'BRIEF_READY'
+  | 'GENERATING'
+  | 'DRAFT_READY'
+  | 'REFINING'
+  | 'CONTENT_REVIEW'
+  | 'SAVED'
+  | 'READY_FOR_PUBLISHING'
+  | 'ARCHIVED';
+
+export type ContentStudioSectionTypeDto =
+  | 'BRIEF_ANALYSIS'
+  | 'OUTLINE'
+  | 'SCRIPT'
+  | 'HOOKS'
+  | 'TITLES'
+  | 'THUMBNAIL_CONCEPTS'
+  | 'SEO';
+
+export type ContentStudioOriginDto =
+  | 'AI_GENERATED'
+  | 'USER_EDITED'
+  | 'USER_SELECTED'
+  | 'IMPORTED';
+
+export type ContentStudioSourceTypeDto =
+  | 'TOPIC'
+  | 'CONCEPT'
+  | 'SCRIPT_DRAFT'
+  | 'DRAFT_ITEM'
+  | 'COMMENT_INSIGHT'
+  | 'ANALYTICS_INSIGHT'
+  | 'RETENTION_INSIGHT'
+  | 'SHORTS_CANDIDATE'
+  | 'CHAPTER_DRAFT'
+  | 'TRANSCRIPT';
+
+export type ContentStudioJobStatusDto =
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type ContentStudioTaskTypeDto =
+  | 'brief_analysis'
+  | 'outline'
+  | 'script'
+  | 'hooks'
+  | 'titles'
+  | 'thumbnail_concepts'
+  | 'seo';
+
+export interface ContentStudioBriefDto {
+  contentIdea: string;
+  workingTitle: string;
+  mainTopic: string;
+  intendedAudience: string;
+  audienceLevel: 'beginner' | 'intermediate' | 'advanced' | 'all';
+  primaryObjective: string;
+  desiredOutcome: string;
+  keyMessage: string;
+  contentFormat: string;
+  estimatedDuration: string;
+  tone: string;
+  language: Locale;
+  primaryKeywords: string[];
+  secondaryKeywords: string[];
+  supportingPoints: string[];
+  excludedTopics: string[];
+  referenceNotes: string;
+  userInstructions: string;
+}
+
+export interface ContentStudioOutlineItemDto {
+  id: string;
+  kind: 'intro' | 'section' | 'transition' | 'conclusion' | 'cta';
+  heading: string;
+  summary: string;
+  supportingPoints: string[];
+  estimatedSeconds?: number | null;
+}
+
+export interface ContentStudioBriefAnalysisDto {
+  mainAngle: string;
+  audienceIntent: string;
+  keyQuestions: string[];
+  narrativeStructure: string;
+  talkingPoints: string[];
+  informationGaps: string[];
+  recommendedFormat: string;
+  sourceBackedInsights: string[];
+  aiSuggestions: string[];
+  disclaimer: string;
+}
+
+export interface ContentStudioThumbnailConceptDto {
+  id: string;
+  conceptTitle: string;
+  overlayText: string;
+  visualDirection: string;
+  composition: string;
+  contrastNote: string;
+  alignmentNote: string;
+}
+
+export interface ContentStudioThumbnailConceptsDto {
+  concepts: ContentStudioThumbnailConceptDto[];
+  recommendedConceptId: string;
+  disclaimer: string;
+}
+
+export interface ContentStudioSourceRefDto {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  sourceType: ContentStudioSourceTypeDto;
+  refId: string | null;
+  label: string;
+  snapshotJson: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ContentStudioVariantDto {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  sectionId: string;
+  sectionType: ContentStudioSectionTypeDto;
+  variantNumber: number;
+  origin: ContentStudioOriginDto;
+  label: string | null;
+  contentJson: Record<string, unknown>;
+  generationRunId: string | null;
+  providerId: string | null;
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCostUsd: number | null;
+  changeSummary: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+}
+
+export interface ContentStudioSectionDto {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  sectionType: ContentStudioSectionTypeDto;
+  version: number;
+  origin: ContentStudioOriginDto;
+  contentJson: Record<string, unknown>;
+  selectedVariantId: string | null;
+  lastEditedByUserId: string | null;
+  variantCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContentStudioJobStepDto {
+  taskType: ContentStudioTaskTypeDto;
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED';
+  startedAt: string | null;
+  completedAt: string | null;
+  variantId: string | null;
+  providerId: string | null;
+  model: string | null;
+  errorCategory: string | null;
+  errorMessageSafe: string | null;
+}
+
+export interface ContentStudioGenerationJobDto {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  requestedByUserId: string;
+  jobKind: string;
+  taskTypes: ContentStudioTaskTypeDto[];
+  status: ContentStudioJobStatusDto;
+  progressPct: number;
+  currentTask: ContentStudioTaskTypeDto | null;
+  steps: ContentStudioJobStepDto[];
+  queueJobId: string | null;
+  errorCategory: string | null;
+  errorMessageSafe: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContentStudioProjectDto {
+  id: string;
+  workspaceId: string;
+  title: string;
+  status: ContentStudioStatusDto;
+  version: number;
+  language: Locale;
+  contentFormat: string;
+  contentDigest: string;
+  brief: ContentStudioBriefDto;
+  outline: ContentStudioOutlineItemDto[] | null;
+  linkedChannelId: string | null;
+  linkedVideoId: string | null;
+  linkedDraftId: string | null;
+  linkedDraftVersion: number | null;
+  linkedPublishingPackageId: string | null;
+  linkedChapterDraftId: string | null;
+  linkedShortsCandidateId: string | null;
+  linkedMediaAssetId: string | null;
+  createdByUserId: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sectionCount?: number;
+  sourceCount?: number;
+}
+
+export interface ContentStudioAssemblyDto {
+  projectId: string;
+  projectVersion: number;
+  title: string;
+  language: Locale;
+  contentFormat: string;
+  status: ContentStudioStatusDto;
+  selectedTitle: string | null;
+  selectedHook: string | null;
+  script: Record<string, unknown> | null;
+  description: string | null;
+  tags: string[];
+  hashtags: string[];
+  thumbnailConcept: ContentStudioThumbnailConceptDto | null;
+  outline: ContentStudioOutlineItemDto[] | null;
+  chapterDraftId: string | null;
+  shortsCandidateId: string | null;
+  mediaAssetId: string | null;
+  linkedChannelId: string | null;
+  linkedDraftId: string | null;
+  linkedDraftVersion: number | null;
+  linkedPublishingPackageId: string | null;
+  sources: ContentStudioSourceRefDto[];
+  sectionStatuses: Array<{
+    sectionType: ContentStudioSectionTypeDto;
+    present: boolean;
+    origin: ContentStudioOriginDto | null;
+    version: number | null;
+  }>;
+  externalPublishingState: 'EXTERNAL_PUBLISHING_DISABLED';
+}
+
+export interface ContentStudioUsageSummaryDto {
+  projectId: string;
+  totalRuns: number;
+  runsWithTokenData: number;
+  totalInputTokens: number | null;
+  totalOutputTokens: number | null;
+  totalTokens: number | null;
+  estimatedCostUsd: number | null;
+  byTask: Array<{
+    sectionType: ContentStudioSectionTypeDto;
+    variantCount: number;
+    totalTokens: number | null;
+    estimatedCostUsd: number | null;
+    providers: string[];
+    models: string[];
+  }>;
+  costNotice: string;
+}
+

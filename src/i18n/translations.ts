@@ -849,6 +849,116 @@ export interface TranslationDictionary {
       confirmReschedule: string;
     };
   };
+  phase7: {
+    pageTitle: string;
+    pageSubtitle: string;
+    newProjectBtn: string;
+    searchPlaceholder: string;
+    allStatuses: string;
+    includeArchived: string;
+    emptyProjectsTitle: string;
+    emptyProjectsBody: string;
+    backToList: string;
+    externalPublishingDisabledBanner: string;
+    tabs: {
+      brief: string;
+      outline: string;
+      script: string;
+      hooks: string;
+      titles: string;
+      thumbnails: string;
+      seo: string;
+      assembly: string;
+      sources: string;
+      jobs: string;
+      usage: string;
+    };
+    actions: {
+      createProject: string;
+      saveBrief: string;
+      validateBrief: string;
+      analyzeBrief: string;
+      generateOutline: string;
+      saveOutline: string;
+      runFullPipeline: string;
+      regenerateSection: string;
+      saveSectionEdit: string;
+      selectVariant: string;
+      retryJob: string;
+      cancelJob: string;
+      saveToDraftLibrary: string;
+      preparePublishing: string;
+      openPublishingPackage: string;
+      openDraft: string;
+      archiveProject: string;
+      deleteProject: string;
+      addOutlineItem: string;
+      removeItem: string;
+      moveUp: string;
+      moveDown: string;
+      cancel: string;
+    };
+    labels: {
+      projectTitle: string;
+      contentIdea: string;
+      workingTitle: string;
+      mainTopic: string;
+      intendedAudience: string;
+      audienceLevel: string;
+      primaryObjective: string;
+      keyMessage: string;
+      desiredOutcome: string;
+      contentFormat: string;
+      estimatedDuration: string;
+      tone: string;
+      language: string;
+      primaryKeywords: string;
+      secondaryKeywords: string;
+      supportingPoints: string;
+      excludedTopics: string;
+      referenceMaterial: string;
+      userInstructions: string;
+      version: string;
+      origin: string;
+      variants: string;
+      activeVariant: string;
+      noSectionYet: string;
+      noSourcesTitle: string;
+      noSourcesBody: string;
+      noJobsTitle: string;
+      noJobsBody: string;
+      noUsageData: string;
+      totalRuns: string;
+      totalTokens: string;
+      estimatedCost: string;
+      commaSeparatedHint: string;
+      lineSeparatedHint: string;
+      userEditedProtectedNote: string;
+      draftSavedSuccess: string;
+      publishingPreparedSuccess: string;
+      readinessChecks: string;
+      blockingIssue: string;
+      warningIssue: string;
+      readyForHandoff: string;
+      notReadyYet: string;
+    };
+    status: Record<
+      | 'IDEA'
+      | 'BRIEF_READY'
+      | 'GENERATING'
+      | 'DRAFT_READY'
+      | 'REFINING'
+      | 'CONTENT_REVIEW'
+      | 'SAVED'
+      | 'READY_FOR_PUBLISHING'
+      | 'ARCHIVED',
+      string
+    >;
+    origin: Record<'AI_GENERATED' | 'USER_EDITED' | 'USER_SELECTED' | 'IMPORTED', string>;
+    jobStatus: Record<'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'CANCELLED', string>;
+    modalCreateTitle: string;
+    confirmDeleteProject: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
@@ -1883,6 +1993,131 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         confirmReschedule: 'Save New Time',
       },
     },
+    phase7: {
+      pageTitle: 'AI Content Studio',
+      pageSubtitle:
+        'Unified end-to-end creation workspace orchestrating briefs, outlines, scripts, hooks, titles, thumbnails, SEO, Draft Library, and publishing handoff.',
+      newProjectBtn: 'New Content Project',
+      searchPlaceholder: 'Search projects by title or topic...',
+      allStatuses: 'All statuses',
+      includeArchived: 'Include archived',
+      emptyProjectsTitle: 'No AI Content Studio projects yet',
+      emptyProjectsBody:
+        'Start from a content idea, topic, or existing workspace item to build a complete YouTube production package.',
+      backToList: 'All Projects',
+      externalPublishingDisabledBanner:
+        'External YouTube publishing is disabled (EXTERNAL_PUBLISHING_DISABLED). Prepared packages remain internal for review, approval, and local export.',
+      tabs: {
+        brief: 'Brief & Analysis',
+        outline: 'Outline',
+        script: 'Script',
+        hooks: 'Hooks',
+        titles: 'Titles',
+        thumbnails: 'Thumbnails',
+        seo: 'SEO',
+        assembly: 'Assembly & Handoff',
+        sources: 'Sources',
+        jobs: 'Jobs',
+        usage: 'AI Usage',
+      },
+      actions: {
+        createProject: 'Create Project',
+        saveBrief: 'Save Brief',
+        validateBrief: 'Validate Brief',
+        analyzeBrief: 'Analyze Brief',
+        generateOutline: 'Generate Outline',
+        saveOutline: 'Save Outline',
+        runFullPipeline: 'Run Full Pipeline',
+        regenerateSection: 'Regenerate Variant',
+        saveSectionEdit: 'Save Edit',
+        selectVariant: 'Use This Variant',
+        retryJob: 'Retry Failed Steps',
+        cancelJob: 'Cancel Job',
+        saveToDraftLibrary: 'Save to Draft Library',
+        preparePublishing: 'Prepare Publishing Package',
+        openPublishingPackage: 'Open in Publishing Workflow',
+        openDraft: 'Open in Draft Library',
+        archiveProject: 'Archive',
+        deleteProject: 'Delete',
+        addOutlineItem: 'Add Outline Section',
+        removeItem: 'Remove',
+        moveUp: 'Move Up',
+        moveDown: 'Move Down',
+        cancel: 'Cancel',
+      },
+      labels: {
+        projectTitle: 'Project Title',
+        contentIdea: 'Content Idea',
+        workingTitle: 'Working Title',
+        mainTopic: 'Main Topic',
+        intendedAudience: 'Intended Audience',
+        audienceLevel: 'Audience Level',
+        primaryObjective: 'Primary Objective',
+        keyMessage: 'Key Message',
+        desiredOutcome: 'Desired Viewer Outcome',
+        contentFormat: 'Content Format',
+        estimatedDuration: 'Estimated Duration',
+        tone: 'Tone',
+        language: 'Language',
+        primaryKeywords: 'Primary Keywords',
+        secondaryKeywords: 'Secondary Keywords',
+        supportingPoints: 'Supporting Points',
+        excludedTopics: 'Excluded Topics',
+        referenceMaterial: 'Reference Material',
+        userInstructions: 'Additional Instructions',
+        version: 'Version',
+        origin: 'Origin',
+        variants: 'Variants',
+        activeVariant: 'Active',
+        noSectionYet: 'No content has been generated for this section yet. Run generation or the full pipeline to create a variant.',
+        noSourcesTitle: 'No linked workspace sources',
+        noSourcesBody: 'This project was started standalone. Optional links to drafts, videos, transcripts, chapters, or Shorts candidates appear here when attached.',
+        noJobsTitle: 'No generation jobs recorded yet',
+        noJobsBody: 'Run Brief Analysis, Outline Generation, or the Full Pipeline to track step progress, retries, and safe failure details.',
+        noUsageData: 'No provider token usage recorded for this project yet.',
+        totalRuns: 'AI Runs',
+        totalTokens: 'Reported Tokens',
+        estimatedCost: 'Estimated Cost (USD)',
+        commaSeparatedHint: 'Comma-separated',
+        lineSeparatedHint: 'One per line',
+        userEditedProtectedNote:
+          'User-edited content is protected. Regenerating creates a new candidate variant without overwriting your active text.',
+        draftSavedSuccess: 'Saved to Draft Library.',
+        publishingPreparedSuccess: 'Publishing package created in Phase 6 workflow.',
+        readinessChecks: 'Assembly Readiness Checks',
+        blockingIssue: 'Blocking',
+        warningIssue: 'Advisory',
+        readyForHandoff: 'Ready for Draft Library & Publishing handoff',
+        notReadyYet: 'Complete blocking items before final handoff',
+      },
+      status: {
+        IDEA: 'Idea',
+        BRIEF_READY: 'Brief Ready',
+        GENERATING: 'Generating',
+        DRAFT_READY: 'Draft Ready',
+        REFINING: 'Refining',
+        CONTENT_REVIEW: 'Content Review',
+        SAVED: 'Saved',
+        READY_FOR_PUBLISHING: 'Ready for Publishing',
+        ARCHIVED: 'Archived',
+      },
+      origin: {
+        AI_GENERATED: 'AI Generated',
+        USER_EDITED: 'User Edited',
+        USER_SELECTED: 'User Selected',
+        IMPORTED: 'Imported',
+      },
+      jobStatus: {
+        QUEUED: 'Queued',
+        PROCESSING: 'Processing',
+        COMPLETED: 'Completed',
+        PARTIAL: 'Partial',
+        FAILED: 'Failed',
+        CANCELLED: 'Cancelled',
+      },
+      modalCreateTitle: 'Start New Content Project',
+      confirmDeleteProject: 'Delete this AI Content Studio project and all its variants and job history?',
+    },
   },
   ar: {
     brand: {
@@ -2914,6 +3149,131 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         confirmSchedule: 'حفظ الجدولة الداخلية',
         confirmReschedule: 'حفظ الوقت الجديد',
       },
+    },
+    phase7: {
+      pageTitle: 'استوديو المحتوى بالذكاء الاصطناعي',
+      pageSubtitle:
+        'مساحة عمل موحدة لإدارة الموجز والهيكل والسيناريو والمقدمات والعناوين والصور المصغرة والسيو ومكتبة المسودات والتسليم لحزم النشر.',
+      newProjectBtn: 'مشروع محتوى جديد',
+      searchPlaceholder: 'ابحث بالعنوان أو الموضوع...',
+      allStatuses: 'كل الحالات',
+      includeArchived: 'تضمين المؤرشفة',
+      emptyProjectsTitle: 'لا توجد مشاريع في استوديو المحتوى بعد',
+      emptyProjectsBody:
+        'ابدأ من فكرة أو موضوع أو عنصر قائم في مساحة العمل لإعداد حزمة محتوى متكاملة ليوتيوب.',
+      backToList: 'كل المشاريع',
+      externalPublishingDisabledBanner:
+        'النشر الخارجي على يوتيوب معطّل (EXTERNAL_PUBLISHING_DISABLED). تظل الحزم المُجهزة داخلية للمراجعة والاعتماد والتصدير المحلي.',
+      tabs: {
+        brief: 'الموجز والتحليل',
+        outline: 'الهيكل',
+        script: 'السيناريو',
+        hooks: 'المقدمات (Hooks)',
+        titles: 'العناوين',
+        thumbnails: 'أفكار الصور المصغرة',
+        seo: 'السيو',
+        assembly: 'التجميع والتسليم',
+        sources: 'المصادر',
+        jobs: 'المهام',
+        usage: 'الاستخدام',
+      },
+      actions: {
+        createProject: 'إنشاء مشروع',
+        saveBrief: 'حفظ الموجز',
+        validateBrief: 'التحقق من الموجز',
+        analyzeBrief: 'تحليل الموجز',
+        generateOutline: 'توليد الهيكل',
+        saveOutline: 'حفظ الهيكل',
+        runFullPipeline: 'تشغيل المسار الكامل',
+        regenerateSection: 'توليد نسخة بديلة',
+        saveSectionEdit: 'حفظ التعديل',
+        selectVariant: 'اعتماد هذه النسخة',
+        retryJob: 'إعادة المحاولة للفاشل',
+        cancelJob: 'إلغاء المهمة',
+        saveToDraftLibrary: 'حفظ في مكتبة المسودات',
+        preparePublishing: 'تجهيز حزمة النشر',
+        openPublishingPackage: 'فتح في سير عمل النشر',
+        openDraft: 'فتح في مكتبة المسودات',
+        archiveProject: 'أرشفة',
+        deleteProject: 'حذف',
+        addOutlineItem: 'إضافة قسم للهيكل',
+        removeItem: 'إزالة',
+        moveUp: 'لأعلى',
+        moveDown: 'لأسفل',
+        cancel: 'إلغاء',
+      },
+      labels: {
+        projectTitle: 'عنوان المشروع',
+        contentIdea: 'فكرة المحتوى',
+        workingTitle: 'العنوان المبدئي',
+        mainTopic: 'الموضوع الرئيسي',
+        intendedAudience: 'الجمهور المستهدف',
+        audienceLevel: 'مستوى الجمهور',
+        primaryObjective: 'الهدف الأساسي',
+        keyMessage: 'الرسالة الأساسية',
+        desiredOutcome: 'النتيجة المطلوبة للمشاهد',
+        contentFormat: 'نوع المحتوى',
+        estimatedDuration: 'المدة المتوقعة',
+        tone: 'النبرة',
+        language: 'اللغة',
+        primaryKeywords: 'كلمات مفتاحية أساسية',
+        secondaryKeywords: 'كلمات مفتاحية ثانوية',
+        supportingPoints: 'نقاط داعمة',
+        excludedTopics: 'مواضيع مستبعدة',
+        referenceMaterial: 'مادة مرجعية',
+        userInstructions: 'تعليمات إضافية',
+        version: 'الإصدار',
+        origin: 'المصدر',
+        variants: 'النسخ البديلة',
+        activeVariant: 'النشطة',
+        noSectionYet: 'لم يتم توليد محتوى لهذا القسم بعد. شغّل التوليد أو المسار الكامل لإنشاء نسخة.',
+        noSourcesTitle: 'لا توجد مصادر مرتبطة',
+        noSourcesBody: 'بدأ هذا المشروع بشكل مستقل. تظهر الروابط الاختيارية مع المسودات أو الفيديوهات أو النصوص أو الفصول أو مقترحات الشورتس هنا عند ربطها.',
+        noJobsTitle: 'لا توجد مهام توليد مسجلة بعد',
+        noJobsBody: 'شغّل تحليل الموجز أو توليد الهيكل أو المسار الكامل لتتبع التقدم وإعادة المحاولة وتفاصيل الأخطاء الآمنة.',
+        noUsageData: 'لا توجد بيانات استهلاك رموز مسجلة من المزودين لهذا المشروع بعد.',
+        totalRuns: 'مرات التشغيل',
+        totalTokens: 'الرموز المُبلغ عنها',
+        estimatedCost: 'التكلفة التقديرية (USD)',
+        commaSeparatedHint: 'مفصولة بفاصلة',
+        lineSeparatedHint: 'سطر لكل عنصر',
+        userEditedProtectedNote:
+          'المحتوى المحرّر بواسطة المستخدم محمي. إعادة التوليد تنشئ نسخة بديلة جديدة دون استبدال نصك النشط.',
+        draftSavedSuccess: 'تم الحفظ في مكتبة المسودات.',
+        publishingPreparedSuccess: 'تم إنشاء حزمة النشر في سير عمل المرحلة السادسة.',
+        readinessChecks: 'فحوصات جاهزية التجميع',
+        blockingIssue: 'مانع',
+        warningIssue: 'تنبيه',
+        readyForHandoff: 'جاهز للحفظ والتسليم لحزمة النشر',
+        notReadyYet: 'أكمل العناصر المانعة قبل التسليم النهائي',
+      },
+      status: {
+        IDEA: 'فكرة',
+        BRIEF_READY: 'الموجز جاهز',
+        GENERATING: 'جارٍ التوليد',
+        DRAFT_READY: 'المسودة جاهزة',
+        REFINING: 'قيد التحسين',
+        CONTENT_REVIEW: 'مراجعة المحتوى',
+        SAVED: 'محفوظ',
+        READY_FOR_PUBLISHING: 'جاهز للنشر',
+        ARCHIVED: 'مؤرشف',
+      },
+      origin: {
+        AI_GENERATED: 'مُولّد بالذكاء الاصطناعي',
+        USER_EDITED: 'تحرير المستخدم',
+        USER_SELECTED: 'اختيار المستخدم',
+        IMPORTED: 'مستورد',
+      },
+      jobStatus: {
+        QUEUED: 'في الانتظار',
+        PROCESSING: 'قيد التنفيذ',
+        COMPLETED: 'مكتمل',
+        PARTIAL: 'جزئي',
+        FAILED: 'فشل',
+        CANCELLED: 'ملغى',
+      },
+      modalCreateTitle: 'بدء مشروع محتوى جديد',
+      confirmDeleteProject: 'هل تريد حذف هذا المشروع مع جميع النسخ البديلة وسجل المهام؟',
     },
   },
 };

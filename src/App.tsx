@@ -9,6 +9,7 @@ import {
   resolveModuleFromPath,
   resolvePhase5TargetFromPath,
   resolvePhase6TargetFromPath,
+  resolveStudioProjectIdFromPath,
   type AnalyticsSubView,
 } from './config/routes';
 import { TRANSLATIONS } from './i18n/translations';
@@ -42,6 +43,7 @@ import { YouTubeWorkspaceView } from './views/YouTubeWorkspaceView';
 import { PublishingWorkspaceView } from './views/PublishingWorkspaceView';
 import { ApprovalCenterView } from './views/ApprovalCenterView';
 import { PublishingCalendarView } from './views/PublishingCalendarView';
+import { ContentStudioView } from './views/ContentStudioView';
 
 const UI_THEME_PREF_KEY = 'nds_ui_theme';
 const UI_LOCALE_PREF_KEY = 'nds_ui_locale';
@@ -149,6 +151,13 @@ export default function App() {
   const [focusedOpenPreflight, setFocusedOpenPreflight] = useState<boolean>(
     initialPhase6.openPreflight,
   );
+  const [focusedStudioProjectId, setFocusedStudioProjectId] = useState<string | null>(() => {
+    try {
+      return resolveStudioProjectIdFromPath(window.location.pathname);
+    } catch {
+      return null;
+    }
+  });
   const [oauthFeedback, setOauthFeedback] = useState<{
     status: 'connected' | 'error';
     channels?: number;
@@ -206,6 +215,7 @@ export default function App() {
         const nextP6 = resolvePhase6TargetFromPath(window.location.pathname);
         setFocusedPackageId(nextP6.packageId);
         setFocusedOpenPreflight(nextP6.openPreflight);
+        setFocusedStudioProjectId(resolveStudioProjectIdFromPath(window.location.pathname));
       } catch {
         // Ignore history navigation errors
       }
@@ -337,6 +347,7 @@ export default function App() {
           assetId?: string;
           competitorId?: string;
           packageId?: string;
+          studioProjectId?: string;
           analyticsSubView?: AnalyticsSubView;
         },
   ) => {
@@ -345,6 +356,7 @@ export default function App() {
     let nextAssetId: string | null = null;
     let nextCompetitorId: string | null = null;
     let nextPackageId: string | null = null;
+    let nextStudioProjectId: string | null = null;
     let nextAnalyticsSubView: AnalyticsSubView = 'overview';
 
     if (typeof arg === 'string') {
@@ -356,6 +368,7 @@ export default function App() {
       if (arg.assetId) nextAssetId = arg.assetId;
       if (arg.competitorId) nextCompetitorId = arg.competitorId;
       if (arg.packageId) nextPackageId = arg.packageId;
+      if (arg.studioProjectId) nextStudioProjectId = arg.studioProjectId;
       if (arg.analyticsSubView) nextAnalyticsSubView = arg.analyticsSubView;
     }
 
@@ -364,6 +377,7 @@ export default function App() {
     setFocusedMediaAssetId(nextAssetId);
     setFocusedCompetitorId(nextCompetitorId);
     setFocusedPackageId(nextPackageId);
+    setFocusedStudioProjectId(nextStudioProjectId);
     setFocusedOpenPreflight(false);
     setAnalyticsSubView(nextAnalyticsSubView);
     setActiveModule(moduleId);
@@ -395,6 +409,8 @@ export default function App() {
         targetPath = `/publishing/packages/${encodeURIComponent(nextPackageId)}`;
       } else if (moduleId === 'approval-management' && nextPackageId) {
         targetPath = `/publishing/approvals/${encodeURIComponent(nextPackageId)}`;
+      } else if (moduleId === 'ai-content-studio' && nextStudioProjectId) {
+        targetPath = `/studio/content/${encodeURIComponent(nextStudioProjectId)}`;
       }
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
@@ -416,6 +432,14 @@ export default function App() {
             locale={locale}
             oauthFeedback={oauthFeedback}
             onDismissOAuthFeedback={() => setOauthFeedback(null)}
+            onNavigate={handleNavigate}
+          />
+        );
+      case 'ai-content-studio':
+        return (
+          <ContentStudioView
+            locale={locale}
+            initialProjectId={focusedStudioProjectId}
             onNavigate={handleNavigate}
           />
         );

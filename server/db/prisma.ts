@@ -36,11 +36,11 @@ export async function checkDatabaseHealth(client: PrismaClient = prisma): Promis
       ok: true,
       latencyMs: Date.now() - started,
     };
-  } catch (error) {
+  } catch {
     return {
       ok: false,
       latencyMs: Date.now() - started,
-      error: error instanceof Error ? error.message : 'Database connectivity check failed.',
+      error: 'Database connectivity check failed.',
     };
   }
 }

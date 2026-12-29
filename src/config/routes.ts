@@ -3,7 +3,7 @@ import type { ModuleId } from '../types/studio';
 export const MODULE_PATHS: Record<ModuleId, string> = {
   dashboard: '/',
   'youtube-accounts': '/youtube',
-  'ai-content-studio': '/ai/studio',
+  'ai-content-studio': '/studio/content',
   'script-writer': '/ai/script-writer',
   'hook-generator': '/ai/hook-lab',
   'title-thumbnail': '/ai/title-thumbnail',
@@ -52,6 +52,9 @@ const EXTRA_ALIASES: Record<string, ModuleId> = {
   '/publishing/approvals': 'approval-management',
   '/publishing/calendar': 'content-calendar',
   '/publishing/preflight': 'publishing-workflow',
+  // Phase 7 aliases
+  '/ai/studio': 'ai-content-studio',
+  '/studio': 'ai-content-studio',
 };
 
 export function normalizePathname(pathname: string): string {
@@ -129,6 +132,14 @@ export function resolveModuleFromPath(pathname: string): ModuleId {
     return 'approval-management';
   }
 
+  // Nested Phase 7 routes
+  if (
+    normalized.startsWith('/studio/content/') ||
+    normalized.startsWith('/ai/studio/')
+  ) {
+    return 'ai-content-studio';
+  }
+
   return 'dashboard';
 }
 
@@ -194,3 +205,12 @@ export function resolvePhase6TargetFromPath(pathname: string): {
     extractNestedIdFromPath(normalized, '/governance/approvals');
   return { packageId, openPreflight: false };
 }
+
+export function resolveStudioProjectIdFromPath(pathname: string): string | null {
+  const normalized = normalizePathname(pathname);
+  return (
+    extractNestedIdFromPath(normalized, '/studio/content') ||
+    extractNestedIdFromPath(normalized, '/ai/studio')
+  );
+}
+

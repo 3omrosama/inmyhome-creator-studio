@@ -98,27 +98,35 @@ export const MODULE_REGISTRY: ModuleBlueprint[] = [
     number: 3,
     domain: 'ai-creation',
     icon: Sparkles,
-    status: 'planned',
-    phase: 3,
+    status: 'implemented',
+    phase: 7,
     capabilities: {
       en: [
-        'Channel-aware video concept generation and angle validation',
-        'Multi-provider switching (Gemini / OpenAI) through AiOrchestrator',
-        'Persistent content projects linked directly to scripts, SEO, and calendar entries',
+        'Guided end-to-end creation lifecycle from idea and structured brief through review, Draft Library save, and publishing package handoff',
+        'Orchestrates existing AI Gateway, Script Writer, Hook Lab, Title & Thumbnail Lab, SEO Studio, Draft Library, and Publishing Workflow without duplication',
+        'Variant history, explicit selection, no-silent-overwrite protection for user edits, partial-failure retry/cancel, and AI usage breakdown',
       ],
       ar: [
-        'توليد أفكار حلقات متوافقة مع هوية القناة وتحقق من زوايا الطرح',
-        'تبديل سلس بين مزودي الذكاء الاصطناعي (Gemini / OpenAI) عبر AiOrchestrator',
-        'مشاريع محتوى محفوظة ومرتبطة مباشرة بالنصوص والسيو وتقويم المحتوى',
+        'دورة حياة موجهة من الفكرة والموجز المنظم حتى المراجعة والحفظ في مكتبة المسودات والتسليم لحزمة النشر',
+        'تنسق بوابة الذكاء الاصطناعي وكاتب السيناريو ومختبر المقدمات والعناوين والسيو ومكتبة المسودات وسير عمل النشر دون تكرار',
+        'سجل نسخ بديلة واختيار صريح وحماية تعديلات المستخدم من الاستبدال التلقائي وإعادة المحاولة للخطوات الفاشلة وملخص الاستهلاك',
       ],
     },
     dependencies: {
-      en: ['Phase 1 AI Provider Gateway', 'PostgreSQL content_projects schema'],
-      ar: ['بوابة مزودي الذكاء الاصطناعي من المرحلة الأولى', 'جدول content_projects في PostgreSQL'],
+      en: [
+        'Phase 1 AI Provider Gateway & PostgreSQL session/audit layer',
+        'Phase 3 AI Content Engine & Content Draft Library',
+        'Phase 6 Publishing Package & Approval Workflow (external publishing disabled)',
+      ],
+      ar: [
+        'بوابة مزودي الذكاء الاصطناعي وطبقة الجلسات والتدقيق من المرحلة الأولى',
+        'محرك المحتوى بالذكاء الاصطناعي ومكتبة المسودات من المرحلة الثالثة',
+        'سير عمل حزم النشر والموافقات من المرحلة السادسة (النشر الخارجي معطّل)',
+      ],
     },
     externalCredentials: {
-      en: ['GEMINI_API_KEY and/or OPENAI_API_KEY configured on server'],
-      ar: ['إعداد GEMINI_API_KEY أو OPENAI_API_KEY على الخادم'],
+      en: ['Server-side AI provider key (GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, or CUSTOM_OPENAI_API_KEY) for live generation'],
+      ar: ['مفتاح مزود ذكاء اصطناعي على الخادم (GEMINI_API_KEY أو OPENAI_API_KEY أو ANTHROPIC_API_KEY أو CUSTOM_OPENAI_API_KEY) للتوليد المباشر'],
     },
   },
   {

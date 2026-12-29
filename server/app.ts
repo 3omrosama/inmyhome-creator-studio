@@ -79,6 +79,8 @@ import { enqueueVideoMediaJob, readMediaWorkerHeartbeat } from './media/worker.t
 import { ShortsService } from './shorts/shorts.service.ts';
 import { createPublishingRouter } from './routes/publishing.routes.ts';
 import { PublishingService, publishingService } from './publishing/publishing.service.ts';
+import { createContentStudioRouter } from './routes/content-studio.routes.ts';
+import { ContentStudioService, contentStudioService } from './studio/content-studio.service.ts';
 import type { AiProviderId, AiTaskType, Locale, ThemeMode } from './types.ts';
 import { youtubeOAuthService, type YouTubeOAuthService } from './youtube/oauth.service.ts';
 import { youtubeQuotaService, type YouTubeQuotaService } from './youtube/quota.service.ts';
@@ -125,6 +127,7 @@ export interface AppDependencies {
   chaptersService?: ChaptersService;
   shortsService?: ShortsService;
   publishingService?: PublishingService;
+  contentStudioService?: ContentStudioService;
   checkDb?: typeof checkDatabaseHealth;
   checkRedis?: typeof checkRedisHealth;
   rateLimiter?: typeof consumeRateLimit;
@@ -222,6 +225,20 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
       },
     });
   const publishingSvc = overrides.publishingService ?? publishingService;
+  const contentStudioSvc =
+    overrides.contentStudioService ??
+    (overrides.orchestrator ||
+    overrides.contentDraftRepo ||
+    overrides.publishingService ||
+    overrides.auditRepo
+      ? new ContentStudioService({
+          orchestrator,
+          contentEngine,
+          draftRepo,
+          publishingSvc,
+          auditRepo: authDeps.auditRepo,
+        })
+      : contentStudioService);
   const dbHealthCheck = overrides.checkDb ?? checkDatabaseHealth;
   const redisHealthCheck = overrides.checkRedis ?? checkRedisHealth;
   const requireAuth = createRequireAuthMiddleware(authDeps);
@@ -290,7 +307,6 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
       },
       media: {
         storageWritable: mediaStorage.ok,
-        storagePath: mediaStorage.root,
         workerActive: Boolean(workerHeartbeat?.alive),
         workerFfmpegAvailable: workerHeartbeat
           ? workerHeartbeat.ffmpegAvailable
@@ -495,9 +511,9 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
 
         sendOk(res, {
           phase: {
-            currentPhase: 6,
+            currentPhase: 7,
             totalPhases: 7,
-            implementedModulesCount: 20,
+            implementedModulesCount: 21,
             totalModulesCount: 21,
           },
           infrastructure: {
@@ -1017,6 +1033,19 @@ export function createApiApp(overrides: AppDependencies = {}): Express {
     createPublishingRouter({
       requireAuth,
       service: publishingSvc,
+    }),
+  );
+
+  // ============================================================================
+  // Phase 7: AI Content Studio (Module 3 — Final Planned Module)
+  // Orchestrates existing AI Gateway, Draft Library, and Publishing services.
+  // ============================================================================
+  app.use(
+    '/api/v1/studio',
+    createContentStudioRouter({
+      requireAuth,
+      service: contentStudioSvc,
+      rateLimiter: authDeps.rateLimiter,
     }),
   );
 
